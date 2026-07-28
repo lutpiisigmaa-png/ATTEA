@@ -2,49 +2,175 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Stream Scoreboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ATTEA Vol. 1 - Live Scoreboard UI</title>
+    <!-- Pakai font Montserrat biar kelihatan elegan dan e-sports banget -->
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --primary-red: #d90429;
+            --dark-red: #8d0801;
+            --bg-dark: #0b090a;
+            --panel-bg: #161a1d;
+            --text-light: #f5f3f4;
+        }
+
         body {
-            background-color: rgba(0, 0, 0, 0; /* Transparan buat OBS */
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: 'Montserrat', sans-serif;
             margin: 0;
-            font-family: 'Courier New', Courier, monospace; /* Gaya pixel/arcade */
-            color: white;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
+            padding: 40px;
         }
-        .scoreboard-container {
-            display: flex;
-            align-items: center;
-            gap: 20px;
-            background: rgba(0, 0, 0, 0.6);
-            padding: 10px 30px;
-            border-radius: 10px;
-            border: 3px solid red;
+
+        /* HEADER ELEGANT */
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+            border-bottom: 3px solid var(--primary-red);
+            padding-bottom: 20px;
         }
-        .team {
-            font-size: 24px;
-            font-weight: bold;
+        .header h1 {
+            font-size: 48px;
+            font-weight: 900;
+            margin: 0;
+            color: var(--primary-red);
+            text-transform: uppercase;
             letter-spacing: 2px;
         }
-        .score {
-            font-size: 32px;
-            color: #ff3333;
-            background: white;
-            padding: 2px 15px;
-            border-radius: 5px;
+        .header h2 {
+            font-size: 24px;
+            font-weight: 400;
+            margin: 10px 0 0 0;
+            color: #b1a7a6;
+            letter-spacing: 5px;
+        }
+
+        /* STRUKTUR SESI (BAGAN) */
+        .sessions-wrapper {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 30px;
+        }
+
+        .session-card {
+            background-color: var(--panel-bg);
+            border: 1px solid #333;
+            border-top: 5px solid var(--primary-red);
+            border-radius: 8px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .session-title {
+            font-size: 22px;
+            font-weight: 700;
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: var(--text-light);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* BARIS INPUT PESERTA & NILAI */
+        .participant-row {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .input-name {
+            flex: 3;
+            background-color: rgba(255, 255, 255, 0.05);
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: white;
+            padding: 12px 15px;
+            font-size: 16px;
+            font-family: 'Montserrat', sans-serif;
+            transition: all 0.3s ease;
+        }
+
+        .input-score {
+            flex: 1;
+            background-color: var(--dark-red);
+            border: 1px solid var(--primary-red);
+            border-radius: 4px;
+            color: white;
+            padding: 12px;
+            font-size: 18px;
+            font-weight: 700;
+            text-align: center;
+            font-family: 'Montserrat', sans-serif;
+            transition: all 0.3s ease;
+        }
+
+        .input-name:focus, .input-score:focus {
+            outline: none;
+            border-color: var(--primary-red);
+            box-shadow: 0 0 10px rgba(217, 4, 41, 0.5);
+        }
+
+        /* Hilangin panah naik/turun bawaan di input angka */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
         }
     </style>
 </head>
 <body>
 
-    <div class="scoreboard-container">
-        <div class="team" id="teamA">TIM A</div>
-        <div class="score" id="scoreA">0</div>
-        <div style="font-size: 24px;">VS</div>
-        <div class="score" id="scoreB">0</div>
-        <div class="team" id="teamB">TIM B</div>
+    <div class="header">
+        <h1>ATTEA VOL. 1</h1>
+        <h2>LIVE SCOREBOARD</h2>
+    </div>
+
+    <div class="sessions-wrapper">
+        <!-- SESI 1 -->
+        <div class="session-card">
+            <h3 class="session-title">Sesi 1: Individual Match</h3>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 1">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 2">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 3">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+            <!-- Lu bisa copas row ini sampai 50 orang kalau mau -->
+        </div>
+
+        <!-- SESI 2 -->
+        <div class="session-card">
+            <h3 class="session-title">Sesi 2: Penyisihan Lanjutan</h3>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 1">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 2">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+        </div>
+
+        <!-- SESI 3 -->
+        <div class="session-card">
+            <h3 class="session-title">Sesi 3: Semifinal</h3>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 1">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+            <div class="participant-row">
+                <input type="text" class="input-name" placeholder="Nama Peserta 2">
+                <input type="number" class="input-score" placeholder="0">
+            </div>
+        </div>
     </div>
 
 </body>
