@@ -3,9 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ATTEA Vol. 1 - Live Scoreboard UI</title>
-    <!-- Pakai font Montserrat biar kelihatan elegan dan e-sports banget -->
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <title>ATTEA Vol. 1 - Dynamic Scoreboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
     <style>
         :root {
             --primary-red: #d90429;
@@ -13,6 +12,8 @@
             --bg-dark: #0b090a;
             --panel-bg: #161a1d;
             --text-light: #f5f3f4;
+            --btn-green: #2b9348;
+            --btn-gray: #495057;
         }
 
         body {
@@ -23,10 +24,10 @@
             padding: 40px;
         }
 
-        /* HEADER ELEGANT */
+        /* HEADER */
         .header {
             text-align: center;
-            margin-bottom: 50px;
+            margin-bottom: 40px;
             border-bottom: 3px solid var(--primary-red);
             padding-bottom: 20px;
         }
@@ -46,10 +47,28 @@
             letter-spacing: 5px;
         }
 
-        /* STRUKTUR SESI (BAGAN) */
-        .sessions-wrapper {
+        /* GLOBAL BUTTONS */
+        .global-controls {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        button {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            padding: 10px 20px;
+            transition: all 0.2s ease;
+        }
+        button:active { transform: scale(0.95); }
+        .btn-add-session { background-color: var(--primary-red); color: white; font-size: 16px; }
+        .btn-add-session:hover { background-color: var(--dark-red); }
+
+        /* SESSION (BAGAN) CONTAINER */
+        #sessions-container {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
             gap: 30px;
         }
 
@@ -60,64 +79,91 @@
             border-radius: 8px;
             padding: 25px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-        }
-
-        .session-title {
-            font-size: 22px;
-            font-weight: 700;
-            margin-top: 0;
-            margin-bottom: 20px;
-            color: var(--text-light);
             display: flex;
-            justify-content: space-between;
-            align-items: center;
+            flex-direction: column;
+            gap: 15px;
         }
 
-        /* BARIS INPUT PESERTA & NILAI */
+        /* CUSTOM TITLE INPUT */
+        .session-title-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid #444;
+            color: var(--primary-red);
+            font-size: 24px;
+            font-weight: 700;
+            font-family: 'Montserrat', sans-serif;
+            padding-bottom: 5px;
+            margin-bottom: 10px;
+        }
+        .session-title-input:focus {
+            outline: none;
+            border-color: var(--primary-red);
+        }
+
+        /* PARTICIPANT ROW */
+        .participants-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
         .participant-row {
             display: flex;
-            gap: 15px;
-            margin-bottom: 15px;
+            gap: 10px;
+            align-items: center;
+            background-color: rgba(255, 255, 255, 0.05);
+            padding: 10px;
+            border-radius: 4px;
         }
 
         .input-name {
-            flex: 3;
-            background-color: rgba(255, 255, 255, 0.05);
-            border: 1px solid #444;
-            border-radius: 4px;
+            flex: 1;
+            background: transparent;
+            border: 1px solid #555;
             color: white;
-            padding: 12px 15px;
+            padding: 10px;
             font-size: 16px;
             font-family: 'Montserrat', sans-serif;
-            transition: all 0.3s ease;
+            border-radius: 4px;
         }
-
         .input-score {
-            flex: 1;
+            width: 80px;
             background-color: var(--dark-red);
             border: 1px solid var(--primary-red);
-            border-radius: 4px;
             color: white;
-            padding: 12px;
+            padding: 10px;
             font-size: 18px;
             font-weight: 700;
             text-align: center;
             font-family: 'Montserrat', sans-serif;
-            transition: all 0.3s ease;
+            border-radius: 4px;
         }
+        .input-name:focus, .input-score:focus { outline: none; border-color: var(--text-light); }
+        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
-        .input-name:focus, .input-score:focus {
-            outline: none;
-            border-color: var(--primary-red);
-            box-shadow: 0 0 10px rgba(217, 4, 41, 0.5);
+        /* ROW BUTTONS */
+        .btn-delete-row {
+            background-color: transparent;
+            color: #888;
+            font-size: 18px;
+            padding: 5px 10px;
         }
+        .btn-delete-row:hover { color: var(--primary-red); }
 
-        /* Hilangin panah naik/turun bawaan di input angka */
-        input[type=number]::-webkit-inner-spin-button, 
-        input[type=number]::-webkit-outer-spin-button { 
-            -webkit-appearance: none; 
-            margin: 0; 
+        /* SESSION CONTROLS */
+        .session-controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+            border-top: 1px solid #333;
+            padding-top: 15px;
         }
+        .btn-add-participant { background-color: var(--btn-gray); color: white; flex: 1; }
+        .btn-sort { background-color: var(--btn-green); color: white; flex: 1; }
+        .btn-delete-session { background-color: transparent; color: var(--primary-red); border: 1px solid var(--primary-red); width: 100%; }
+        
     </style>
 </head>
 <body>
@@ -127,51 +173,89 @@
         <h2>LIVE SCOREBOARD</h2>
     </div>
 
-    <div class="sessions-wrapper">
-        <!-- SESI 1 -->
-        <div class="session-card">
-            <h3 class="session-title">Sesi 1: Individual Match</h3>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 1">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 2">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 3">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-            <!-- Lu bisa copas row ini sampai 50 orang kalau mau -->
-        </div>
-
-        <!-- SESI 2 -->
-        <div class="session-card">
-            <h3 class="session-title">Sesi 2: Penyisihan Lanjutan</h3>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 1">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 2">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-        </div>
-
-        <!-- SESI 3 -->
-        <div class="session-card">
-            <h3 class="session-title">Sesi 3: Semifinal</h3>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 1">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-            <div class="participant-row">
-                <input type="text" class="input-name" placeholder="Nama Peserta 2">
-                <input type="number" class="input-score" placeholder="0">
-            </div>
-        </div>
+    <div class="global-controls">
+        <button class="btn-add-session" onclick="addSession()">+ TAMBAH BAGAN SESI BARU</button>
     </div>
 
+    <!-- Container Utama Tempat Bagan-Bagan Muncul -->
+    <div id="sessions-container">
+        <!-- Bagan pertama dibuat otomatis lewat JavaScript saat web dibuka -->
+    </div>
+
+    <script>
+        // Fungsi untuk nambah peserta baru di dalam bagan tertentu
+        function addParticipant(listContainer) {
+            const row = document.createElement('div');
+            row.className = 'participant-row';
+            row.innerHTML = `
+                <input type="text" class="input-name" placeholder="Nama Peserta">
+                <input type="number" class="input-score" placeholder="0">
+                <button class="btn-delete-row" onclick="this.parentElement.remove()" title="Hapus Peserta">✖</button>
+            `;
+            listContainer.appendChild(row);
+        }
+
+        // Fungsi Inti: Mengurutkan (Sorting) berdasarkan Nilai Tertinggi
+        function sortSession(buttonElement) {
+            // Cari kontainer list peserta di dalam bagan yang tombolnya diklik
+            const sessionCard = buttonElement.closest('.session-card');
+            const listContainer = sessionCard.querySelector('.participants-list');
+            const rows = Array.from(listContainer.querySelectorAll('.participant-row'));
+
+            // Proses Sorting
+            rows.sort((a, b) => {
+                // Ambil nilai dari input, kalau kosong anggap 0
+                const scoreA = parseInt(a.querySelector('.input-score').value) || 0;
+                const scoreB = parseInt(b.querySelector('.input-score').value) || 0;
+                
+                // Urutkan dari yang terbesar ke terkecil (Descending)
+                return scoreB - scoreA;
+            });
+
+            // Susun ulang posisi baris di layar (DOM)
+            listContainer.innerHTML = '';
+            rows.forEach(row => listContainer.appendChild(row));
+            
+            // Efek visual dikit biar tahu kalau udah disortir
+            buttonElement.innerText = "✓ BERHASIL DIURUTKAN";
+            buttonElement.style.backgroundColor = "#1a5e2d";
+            setTimeout(() => {
+                buttonElement.innerText = "≡ URUTKAN & SIMPAN";
+                buttonElement.style.backgroundColor = "var(--btn-green)";
+            }, 1500);
+        }
+
+        // Fungsi untuk bikin Bagan / Session baru
+        function addSession() {
+            const container = document.getElementById('sessions-container');
+            
+            const sessionCard = document.createElement('div');
+            sessionCard.className = 'session-card';
+            
+            sessionCard.innerHTML = `
+                <input type="text" class="session-title-input" placeholder="Ketik Nama Sesi (Misal: Sesi 1 - Pagi)">
+                <div class="participants-list">
+                    <!-- Default langsung ada 1 baris kosong -->
+                    <div class="participant-row">
+                        <input type="text" class="input-name" placeholder="Nama Peserta">
+                        <input type="number" class="input-score" placeholder="0">
+                        <button class="btn-delete-row" onclick="this.parentElement.remove()" title="Hapus Peserta">✖</button>
+                    </div>
+                </div>
+                <div class="session-controls">
+                    <button class="btn-add-participant" onclick="addParticipant(this.closest('.session-card').querySelector('.participants-list'))">+ Tambah Peserta</button>
+                    <button class="btn-sort" onclick="sortSession(this)">≡ URUTKAN NILAI</button>
+                    <button class="btn-delete-session" onclick="if(confirm('Yakin mau hapus bagan ini?')) this.closest('.session-card').remove()">Hapus Bagan Sesi</button>
+                </div>
+            `;
+            
+            container.appendChild(sessionCard);
+        }
+
+        // Jalankan fungsi tambah bagan satu kali pas web pertama dibuka biar layarnya nggak kosong
+        window.onload = () => {
+            addSession();
+        };
+    </script>
 </body>
 </html>
