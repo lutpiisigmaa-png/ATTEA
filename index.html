@@ -3,259 +3,183 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ATTEA Vol. 1 - Dynamic Scoreboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <title>Fun Scoreboard OBS</title>
+    <!-- Font Playful dari Google -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --primary-red: #d90429;
-            --dark-red: #8d0801;
-            --bg-dark: #0b090a;
-            --panel-bg: #161a1d;
-            --text-light: #f5f3f4;
-            --btn-green: #2b9348;
-            --btn-gray: #495057;
+            --primary: #ff477e;
+            --secondary: #ff9900;
+            --glass: rgba(255, 255, 255, 0.15);
+            --glass-border: rgba(255, 255, 255, 0.4);
         }
 
+        /* Background transparan buat OBS */
         body {
-            background-color: var(--bg-dark);
-            color: var(--text-light);
-            font-family: 'Montserrat', sans-serif;
             margin: 0;
-            padding: 40px;
+            padding: 20px;
+            font-family: 'Fredoka', sans-serif;
+            background-color: transparent; /* Biar tembus pandang di OBS */
+            color: #fff;
+            overflow: hidden; /* Biar ga ada scrollbar jelek di OBS */
         }
 
-        /* HEADER */
-        .header {
-            text-align: center;
-            margin-bottom: 40px;
-            border-bottom: 3px solid var(--primary-red);
-            padding-bottom: 20px;
-        }
-        .header h1 {
-            font-size: 48px;
-            font-weight: 900;
-            margin: 0;
-            color: var(--primary-red);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-        }
-        .header h2 {
-            font-size: 24px;
-            font-weight: 400;
-            margin: 10px 0 0 0;
-            color: #b1a7a6;
-            letter-spacing: 5px;
-        }
-
-        /* GLOBAL BUTTONS */
-        .global-controls {
-            text-align: center;
-            margin-bottom: 30px;
-        }
-        button {
-            font-family: 'Montserrat', sans-serif;
-            font-weight: 600;
-            cursor: pointer;
-            border: none;
-            border-radius: 4px;
-            padding: 10px 20px;
-            transition: all 0.2s ease;
-        }
-        button:active { transform: scale(0.95); }
-        .btn-add-session { background-color: var(--primary-red); color: white; font-size: 16px; }
-        .btn-add-session:hover { background-color: var(--dark-red); }
-
-        /* SESSION (BAGAN) CONTAINER */
-        #sessions-container {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
-            gap: 30px;
-        }
-
-        .session-card {
-            background-color: var(--panel-bg);
-            border: 1px solid #333;
-            border-top: 5px solid var(--primary-red);
-            border-radius: 8px;
-            padding: 25px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        .scoreboard-container {
+            width: 500px;
             display: flex;
             flex-direction: column;
             gap: 15px;
         }
 
-        /* CUSTOM TITLE INPUT */
-        .session-title-input {
-            width: 100%;
+        /* Desain Baris Peserta (Glassmorphism & Bouncy) */
+        .player-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding: 10px 20px;
+            border-radius: 20px;
+            border: 2px solid var(--glass-border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+            /* Animasi membal pas diurutin */
+            transition: transform 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55), top 0.5s ease;
+            position: relative;
+        }
+
+        .player-row:hover {
+            transform: scale(1.02);
+            border-color: var(--secondary);
+        }
+
+        /* Input Nama & Skor biar nyatu sama desain */
+        input[type="text"], input[type="number"] {
             background: transparent;
             border: none;
-            border-bottom: 2px solid #444;
-            color: var(--primary-red);
+            color: #fff;
+            font-family: 'Fredoka', sans-serif;
             font-size: 24px;
             font-weight: 700;
-            font-family: 'Montserrat', sans-serif;
-            padding-bottom: 5px;
-            margin-bottom: 10px;
-        }
-        .session-title-input:focus {
             outline: none;
-            border-color: var(--primary-red);
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5); /* Biar kebaca jelas di stream */
         }
 
-        /* PARTICIPANT ROW */
-        .participants-list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .participant-row {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-            background-color: rgba(255, 255, 255, 0.05);
-            padding: 10px;
-            border-radius: 4px;
+        input[type="text"] {
+            width: 60%;
         }
 
-        .input-name {
+        input[type="number"] {
+            width: 25%;
+            text-align: right;
+            color: #ffe600; /* Warna kuning cerah buat skor */
+            font-size: 32px;
+        }
+
+        /* Panel Kontrol (Bisa disembunyikan pakai crop di OBS) */
+        .controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            width: 500px;
+        }
+
+        button {
             flex: 1;
-            background: transparent;
-            border: 1px solid #555;
-            color: white;
-            padding: 10px;
-            font-size: 16px;
-            font-family: 'Montserrat', sans-serif;
-            border-radius: 4px;
-        }
-        .input-score {
-            width: 80px;
-            background-color: var(--dark-red);
-            border: 1px solid var(--primary-red);
-            color: white;
-            padding: 10px;
-            font-size: 18px;
+            padding: 12px;
+            border: none;
+            border-radius: 12px;
+            font-family: 'Fredoka', sans-serif;
             font-weight: 700;
-            text-align: center;
-            font-family: 'Montserrat', sans-serif;
-            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+            color: white;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
         }
-        .input-name:focus, .input-score:focus { outline: none; border-color: var(--text-light); }
-        input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
 
-        /* ROW BUTTONS */
-        .btn-delete-row {
-            background-color: transparent;
-            color: #888;
-            font-size: 18px;
-            padding: 5px 10px;
+        .btn-add {
+            background: linear-gradient(45deg, #00b4d8, #0077b6);
         }
-        .btn-delete-row:hover { color: var(--primary-red); }
-
-        /* SESSION CONTROLS */
-        .session-controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 10px;
-            border-top: 1px solid #333;
-            padding-top: 15px;
-        }
-        .btn-add-participant { background-color: var(--btn-gray); color: white; flex: 1; }
-        .btn-sort { background-color: var(--btn-green); color: white; flex: 1; }
-        .btn-delete-session { background-color: transparent; color: var(--primary-red); border: 1px solid var(--primary-red); width: 100%; }
         
+        .btn-sort {
+            background: linear-gradient(45deg, var(--primary), var(--secondary));
+        }
+
+        button:active {
+            transform: translateY(3px);
+        }
+
+        /* Tombol Hapus */
+        .btn-delete {
+            background: #ff4d4d;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            padding: 0;
+            flex: none;
+        }
     </style>
 </head>
 <body>
 
-    <div class="header">
-        <h1>ATTEA VOL. 1</h1>
-        <h2>LIVE SCOREBOARD</h2>
+    <div class="scoreboard-container" id="board">
+        <!-- Baris Default -->
+        <div class="player-row">
+            <input type="text" value="Peserta 1" placeholder="Nama Peserta">
+            <input type="number" value="100" class="score-input">
+            <button class="btn-delete" onclick="this.parentElement.remove()">×</button>
+        </div>
+        <div class="player-row">
+            <input type="text" value="Peserta 2" placeholder="Nama Peserta">
+            <input type="number" value="85" class="score-input">
+            <button class="btn-delete" onclick="this.parentElement.remove()">×</button>
+        </div>
     </div>
 
-    <div class="global-controls">
-        <button class="btn-add-session" onclick="addSession()">+ TAMBAH BAGAN SESI BARU</button>
-    </div>
-
-    <!-- Container Utama Tempat Bagan-Bagan Muncul -->
-    <div id="sessions-container">
-        <!-- Bagan pertama dibuat otomatis lewat JavaScript saat web dibuka -->
+    <!-- Area Kontrol (Jangan lupa di OBS fiturnya pakai "Interact") -->
+    <div class="controls">
+        <button class="btn-add" onclick="addPlayer()">+ Tambah</button>
+        <button class="btn-sort" onclick="sortBoard()">Urutkan Skor 🏆</button>
     </div>
 
     <script>
-        // Fungsi untuk nambah peserta baru di dalam bagan tertentu
-        function addParticipant(listContainer) {
+        function addPlayer() {
+            const board = document.getElementById('board');
             const row = document.createElement('div');
-            row.className = 'participant-row';
+            row.className = 'player-row';
             row.innerHTML = `
-                <input type="text" class="input-name" placeholder="Nama Peserta">
-                <input type="number" class="input-score" placeholder="0">
-                <button class="btn-delete-row" onclick="this.parentElement.remove()" title="Hapus Peserta">✖</button>
+                <input type="text" value="Nama Baru" placeholder="Nama Peserta">
+                <input type="number" value="0" class="score-input">
+                <button class="btn-delete" onclick="this.parentElement.remove()">×</button>
             `;
-            listContainer.appendChild(row);
+            board.appendChild(row);
         }
 
-        // Fungsi Inti: Mengurutkan (Sorting) berdasarkan Nilai Tertinggi
-        function sortSession(buttonElement) {
-            // Cari kontainer list peserta di dalam bagan yang tombolnya diklik
-            const sessionCard = buttonElement.closest('.session-card');
-            const listContainer = sessionCard.querySelector('.participants-list');
-            const rows = Array.from(listContainer.querySelectorAll('.participant-row'));
-
-            // Proses Sorting
+        function sortBoard() {
+            const board = document.getElementById('board');
+            const rows = Array.from(board.getElementsByClassName('player-row'));
+            
+            // Urutkan dari skor terbesar ke terkecil
             rows.sort((a, b) => {
-                // Ambil nilai dari input, kalau kosong anggap 0
-                const scoreA = parseInt(a.querySelector('.input-score').value) || 0;
-                const scoreB = parseInt(b.querySelector('.input-score').value) || 0;
-                
-                // Urutkan dari yang terbesar ke terkecil (Descending)
+                const scoreA = parseInt(a.querySelector('.score-input').value) || 0;
+                const scoreB = parseInt(b.querySelector('.score-input').value) || 0;
                 return scoreB - scoreA;
             });
 
-            // Susun ulang posisi baris di layar (DOM)
-            listContainer.innerHTML = '';
-            rows.forEach(row => listContainer.appendChild(row));
-            
-            // Efek visual dikit biar tahu kalau udah disortir
-            buttonElement.innerText = "✓ BERHASIL DIURUTKAN";
-            buttonElement.style.backgroundColor = "#1a5e2d";
-            setTimeout(() => {
-                buttonElement.innerText = "≡ URUTKAN & SIMPAN";
-                buttonElement.style.backgroundColor = "var(--btn-green)";
-            }, 1500);
+            // Animasi masukin ulang elemen ke dalam container
+            rows.forEach(row => {
+                // Hapus dulu
+                board.removeChild(row);
+                // Tambahin lagi biar posisinya ke-refresh
+                board.appendChild(row);
+            });
         }
-
-        // Fungsi untuk bikin Bagan / Session baru
-        function addSession() {
-            const container = document.getElementById('sessions-container');
-            
-            const sessionCard = document.createElement('div');
-            sessionCard.className = 'session-card';
-            
-            sessionCard.innerHTML = `
-                <input type="text" class="session-title-input" placeholder="Ketik Nama Sesi (Misal: Sesi 1 - Pagi)">
-                <div class="participants-list">
-                    <!-- Default langsung ada 1 baris kosong -->
-                    <div class="participant-row">
-                        <input type="text" class="input-name" placeholder="Nama Peserta">
-                        <input type="number" class="input-score" placeholder="0">
-                        <button class="btn-delete-row" onclick="this.parentElement.remove()" title="Hapus Peserta">✖</button>
-                    </div>
-                </div>
-                <div class="session-controls">
-                    <button class="btn-add-participant" onclick="addParticipant(this.closest('.session-card').querySelector('.participants-list'))">+ Tambah Peserta</button>
-                    <button class="btn-sort" onclick="sortSession(this)">≡ URUTKAN NILAI</button>
-                    <button class="btn-delete-session" onclick="if(confirm('Yakin mau hapus bagan ini?')) this.closest('.session-card').remove()">Hapus Bagan Sesi</button>
-                </div>
-            `;
-            
-            container.appendChild(sessionCard);
-        }
-
-        // Jalankan fungsi tambah bagan satu kali pas web pertama dibuka biar layarnya nggak kosong
-        window.onload = () => {
-            addSession();
-        };
     </script>
 </body>
 </html>
+
