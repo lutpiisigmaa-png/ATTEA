@@ -1,0 +1,12 @@
+{
+  "background_color": "#ffffff",
+  "description": "Markaz At-Ta'allum — Membimbing Generasi dengan Ilmu dan Adab. Pusat bimbingan belajar Ma'had Al-Azhar dan Bahasa Arab di Hayy Sabik, Kairo, Mesir.",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "lutpiisigmaa-png.github",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "lutpiisigmaa-png.github",
+  "start_url": "/",
+  "theme_color": "#1677c8"
+}
