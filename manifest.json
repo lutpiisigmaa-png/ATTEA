@@ -1,12 +1,70 @@
+
 {
-  "background_color": "#ffffff",
+  "id": "/ATTEA/",
+  "name": "Markaz At-Ta'allum",
+  "short_name": "At-Ta'allum",
   "description": "Markaz At-Ta'allum — Membimbing Generasi dengan Ilmu dan Adab. Pusat bimbingan belajar Ma'had Al-Azhar dan Bahasa Arab di Hayy Sabik, Kairo, Mesir.",
+  "lang": "id",
   "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "name": "lutpiisigmaa-png.github",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "lutpiisigmaa-png.github",
-  "start_url": "/",
-  "theme_color": "#1677c8"
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#1677c8",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Masuk Akun",
+      "short_name": "Masuk",
+      "description": "Masuk ke portal Markaz At-Ta'allum",
+      "url": "./login.html",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Pendaftaran",
+      "short_name": "Daftar",
+      "description": "Daftar program bimbingan Markaz At-Ta'allum",
+      "url": "./register.html",
+      "icons": [
+        {
+          "src": "./assets/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
 }
