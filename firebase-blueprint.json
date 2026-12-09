@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Interactive multiple-choice quiz created by a Markaz teacher or staff member and synced live to students.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display title of the quiz"
+        },
+        "programName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Program name label"
+        },
+        "subjectName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Subject / Madah label"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Short instructions or topic summary"
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Name of the authoring teacher"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the creator"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"],
+          "description": "Publication visibility state"
+        },
+        "questionCount": {
+          "type": "integer",
+          "description": "Number of questions in this quiz (1 to 25)"
+        },
+        "questions": {
+          "type": "array",
+          "description": "Bounded array (1..25) of multiple-choice question objects ({ prompt, options, correctIndex, explanation })"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last modification"
+        }
+      },
+      "required": [
+        "title",
+        "programName",
+        "subjectName",
+        "description",
+        "teacherName",
+        "authorUid",
+        "status",
+        "questionCount",
+        "questions",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Immutable completed quiz submission by a student, readable by the student and the quiz author.",
+      "type": "object",
+      "properties": {
+        "quizId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Referenced quiz document ID"
+        },
+        "quizTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Snapshot title of the quiz"
+        },
+        "quizAuthorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the quiz creator for secure teacher reporting"
+        },
+        "studentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase UID of the submitting student"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the student"
+        },
+        "score": {
+          "type": "number",
+          "description": "Percentage score from 0 to 100"
+        },
+        "correctCount": {
+          "type": "integer",
+          "description": "Count of correct answers (0 to 25)"
+        },
+        "totalQuestions": {
+          "type": "integer",
+          "description": "Total questions answered (1 to 25)"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "Terminal completion state"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of completion"
+        }
+      },
+      "required": [
+        "quizId",
+        "quizTitle",
+        "quizAuthorUid",
+        "studentUid",
+        "studentName",
+        "score",
+        "correctCount",
+        "totalQuestions",
+        "status",
+        "completedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-scoped profile avatar and display sync document stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID"
+        },
+        "markazUserId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Associated Markaz LMS user identifier"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name"
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 45000,
+          "pattern": "^(|data:image/jpeg;base64,[A-Za-z0-9+/=]+)$",
+          "description": "Compact 160x160 cropped JPEG avatar data URI or empty string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": [
+        "uid",
+        "markazUserId",
+        "displayName",
+        "photoDataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted admin allowlist document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Admin Firebase Auth UID"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin entry was created"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Interactive quizzes published by teachers/staff and synced live to students"
+    },
+    "/quiz_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Immutable completed student quiz attempts and scores"
+    },
+    "/user_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-scoped user profile photo and Markaz identity sync"
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Trusted RBAC admin registry"
+    }
+  }
+}

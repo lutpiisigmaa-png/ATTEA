@@ -3,6 +3,17 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "node --check supabase-client.js && node --check config.js && node --check app.js && node --check motion.js"
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "npm run check",
+    "lint": "npm run check",
+    "check": "node --check server.js && node --check supabase-client.js && node --check config.js && node --check firebase-client.js && node --check taalo-config.js && node --check quiz.js && node --check app.js && node --check motion.js && node --check taalo.js && node --check pwa.js && node --check sw.js && npx eslint firestore.rules"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0"
+  },
+  "devDependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.16.0"
   }
 }

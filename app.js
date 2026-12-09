@@ -11,9 +11,20 @@ import {
   canTeach, canAccessMaterial, requiredWeekdays, uploadMarkazFile,
   deleteLargeVideoFile, acquireVideoSource, uploadPublicMedia, deletePublicMedia, pingEdgeFunction, createBackup
 } from './config.js';
-import { initMotionEnhancements } from './motion.js';
+import { initMotionEnhancements, smoothScrollTo } from './motion.js';
 import { taaloSvgMarkup, initTaaloInteractions } from './taalo.js';
-// Data jadwal, absensi, dan materi sekarang dibaca langsung dari Supabase.
+import { quizSectionShell, mountQuizSection } from './quiz.js';
+import { initPWA } from './pwa.js';
+import { supabase } from './supabase-client.js';
+import {
+  initFirebase,
+  getFirebaseAuthState,
+  onFirebaseAuthChange,
+  signInFirebaseGoogle,
+  loadFirebaseProfilePhoto,
+  saveFirebaseProfilePhoto
+} from './firebase-client.js';
+// Data jadwal, absensi, materi, tagihan, kuis, dan testimoni terhubung ke Supabase; foto profil disinkronkan via Firebase.
 
 const e = escapeHtml;
 const byId = (rows, id) => rows.find(row => row.id === id);
@@ -558,6 +569,23 @@ export function verifyPayment(paymentId, decision, note = '', revision) {
     return upsertRow(db, 'invoices', {...invoice, status: decision === 'verified' ? 'paid' : 'unpaid'});
   }, revision);
 }
+export function markInvoicePaid(invoiceId) {
+  return commit(['admin', 'executive'], db => {
+    const invoice = byId(db.tables.invoices, invoiceId);
+    assert(invoice, 'Tagihan tidak ditemukan.');
+    assert(invoice.status !== 'paid', 'Tagihan ini sudah berstatus Lunas.');
+    return upsertRow(db, 'invoices', {...invoice, status: 'paid'});
+  });
+}
+export function removeInvoice(invoiceId) {
+  return commit(['admin', 'executive'], db => {
+    const invoice = byId(db.tables.invoices, invoiceId);
+    assert(invoice, 'Tagihan tidak ditemukan.');
+    db.tables.payments = db.tables.payments.filter(p => p.invoiceId !== invoiceId);
+    db.tables.invoices = db.tables.invoices.filter(i => i.id !== invoiceId);
+    return invoice;
+  });
+}
 export function removeStudent(id) {
   return commit(['admin', 'executive'], db => {
     const student = byId(db.tables.users,id);
@@ -931,7 +959,7 @@ function studentContent(user, db) {
   const activeEnrollments = getActiveEnrollments(user.id,db);
   const identityLine = user.nia ? `${e(user.nia)} · ${e(user.domicile || 'Domisili belum diisi')}` : `Calon Murid (Belum memiliki NIA) · ${e(user.domicile || 'Domisili belum diisi')}`;
   const showStreak = getFeatureFlags(db).kartu_streak !== false;
-  return `${globalBannerHtml(db)}<section id="overview"><article class="panel"><span class="page-kicker">Ringkasan akun murid</span><h2>${e(user.name)}</h2><p class="muted">${identityLine}</p><div class="stats-grid">${stat('Program aktif',activeEnrollments.length,'book','Program belajar terverifikasi')}${stat('Kehadiran tercatat',db.tables.attendance.filter(row => row.studentId === user.id).length,'check','Riwayat absensi')}${stat('Materi tersedia',db.tables.materials.filter(m => canViewMaterial(user,m,db)).length,'video','Materi sesuai langganan')}</div></article>${showStreak ? '' : ''}</section>${customWidgetsSection('student', db)}${schedulesSection(user,db)}${subscriptions(user,db)}${studentFinanceSection(user,db)}${materialSection(user, db)}${ktaPanel(user, db)}${studentAttendanceSection(user,db)}${studentEvaluationsSection(user,db)}${announcementsSection(db)}`;
+  return `${globalBannerHtml(db)}<section id="overview"><article class="panel"><span class="page-kicker">Ringkasan akun murid</span><h2>${e(user.name)}</h2><p class="muted">${identityLine}</p><div class="stats-grid">${stat('Program aktif',activeEnrollments.length,'book','Program belajar terverifikasi')}${stat('Kehadiran tercatat',db.tables.attendance.filter(row => row.studentId === user.id).length,'check','Riwayat absensi')}${stat('Materi tersedia',db.tables.materials.filter(m => canViewMaterial(user,m,db)).length,'video','Materi sesuai langganan')}</div></article>${showStreak ? '' : ''}</section>${quizSectionShell(user.role)}${customWidgetsSection('student', db)}${schedulesSection(user,db)}${subscriptions(user,db)}${studentFinanceSection(user,db)}${materialSection(user, db)}${ktaPanel(user, db)}${studentAttendanceSection(user,db)}${studentEvaluationsSection(user,db)}${announcementsSection(db)}`;
 }
 
 function teacherContent(user, db) {
@@ -958,7 +986,7 @@ function teacherContent(user, db) {
         const st = byId(db.tables.users, ev.studentId);
         return `<tr><td>${e(formatDate(ev.date || ev.createdAt))}</td><td>${e(st?.name || '—')}<br><small>${e(st?.nia || '')}</small></td><td>${e(byId(db.tables.programs, ev.programId)?.name || '—')} · ${e(byId(db.tables.subjects, ev.subjectId)?.name || '—')}</td><td>${badge('blue', ev.examType || 'Mutabaah')}</td><td><strong>${ev.score !== '' && ev.score != null ? e(Number(ev.score).toLocaleString('id-ID')) : '—'}</strong></td><td>${e(ev.body || '—')}</td></tr>`;
       }).join('') : '<tr><td colspan="6">Belum ada nilai ujian atau mutaba’ah yang dicatat.</td></tr>'}</tbody></table></div></section>
-    ${materialSection(user, db)}${schedulesSection(user, db)}${announcementsSection(db)}`;
+    ${quizSectionShell(user.role)}${materialSection(user, db)}${schedulesSection(user, db)}${announcementsSection(db)}`;
 }
 function filteredStudents(db) {
   return db.tables.users.filter(s => s.role === 'student')
@@ -1021,29 +1049,55 @@ function financeSection(db) {
   if (!isFinanceSchemaReady()) {
     return `<section id="keuangan" class="panel">${panelHeading('Keuangan & Tagihan Murid', 'Modul tagihan campuran tanpa cicilan & kerangka KRIS.')}<p class="file-note">Tabel <code>markaz_tagihan</code> dan <code>markaz_pembayaran</code> belum terpasang di Supabase. Jalankan <code>sql/07_perbaikan_auth_dan_modul_keuangan.sql</code> untuk mengaktifkan modul ini.</p></section>`;
   }
+  const allInvoices = db.tables.invoices || [];
   const invoices = filteredInvoices(db);
   const pendingPayments = db.tables.payments.filter(p => p.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  return `<section id="keuangan" class="panel">${panelHeading('Keuangan & Tagihan Murid', 'Periode campuran tanpa cicilan. Mendukung verifikasi manual dan struktur webhook KRIS/QRIS.', `${button('add-invoice', `${icon('plus')}Buat Tagihan`)} ${button('export-finance-csv', `${icon('download')}Ekspor CSV`, '', 'btn-secondary')}`)}
+  const unpaidCount = allInvoices.filter(i => i.status === 'unpaid' || i.status === 'pending_verification').length;
+  const paidInvoices = allInvoices.filter(i => i.status === 'paid');
+  const paidSum = paidInvoices.reduce((acc, i) => acc + (Number(i.amount) || 0), 0);
+  const mainCurrency = allInvoices[0]?.currency || 'EGP';
+  return `<section id="keuangan" class="panel">${panelHeading('Keuangan & Tagihan Murid', 'Kelola tagihan murid, verifikasi pembayaran, dan hapus tagihan yang salah atau dibatalkan.', `${button('add-invoice', `${icon('plus')}Buat Tagihan`)} ${button('export-finance-csv', `${icon('download')}Ekspor CSV`, '', 'btn-secondary')}`)}
+    <div class="finance-kpi-strip" aria-label="Ringkasan keuangan">
+      <div class="finance-kpi-item"><span class="finance-kpi-label">Total Tagihan</span><strong class="num-val">${allInvoices.length}</strong></div>
+      <div class="finance-kpi-item"><span class="finance-kpi-label">Belum Lunas</span><strong class="num-val is-warn">${unpaidCount}</strong></div>
+      <div class="finance-kpi-item"><span class="finance-kpi-label">Sudah Lunas</span><strong class="num-val is-ok">${paidInvoices.length}</strong></div>
+      <div class="finance-kpi-item"><span class="finance-kpi-label">Total Lunas</span><strong class="num-val">${e(mainCurrency)} ${paidSum.toLocaleString('id-ID')}</strong></div>
+    </div>
     <div class="toolbar"><label for="invoice-search">Cari tagihan<input id="invoice-search" type="search" value="${e(ui.invoiceQuery)}" placeholder="Murid, NIA, judul tagihan"></label><label for="invoice-status">Status<select id="invoice-status"><option value="all">Semua</option><option value="unpaid" ${ui.invoiceStatus === 'unpaid' ? 'selected' : ''}>Belum dibayar</option><option value="pending_verification" ${ui.invoiceStatus === 'pending_verification' ? 'selected' : ''}>Menunggu verifikasi</option><option value="paid" ${ui.invoiceStatus === 'paid' ? 'selected' : ''}>Lunas</option><option value="cancelled" ${ui.invoiceStatus === 'cancelled' ? 'selected' : ''}>Dibatalkan</option></select></label></div>
-    ${pendingPayments.length ? `<h3 style="margin:14px 0 8px">Menunggu Verifikasi Pembayaran (${pendingPayments.length})</h3><div class="table-wrap"><table><thead><tr><th>Murid</th><th>Tagihan</th><th>Metode / Referensi</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody>${pendingPayments.map(pay => {
+    ${pendingPayments.length ? `<h3 class="panel-subhead">Menunggu Verifikasi Pembayaran (${pendingPayments.length})</h3><div class="table-wrap"><table><thead><tr><th>Murid</th><th>Tagihan</th><th>Metode / Referensi</th><th>Nominal</th><th>Aksi</th></tr></thead><tbody>${pendingPayments.map(pay => {
       const inv = byId(db.tables.invoices, pay.invoiceId);
       const student = byId(db.tables.users, pay.studentId);
-      return `<tr><td>${e(student?.name || '—')}<br><small>${e(student?.nia || 'Calon Murid')}</small></td><td>${e(inv?.title || '—')}</td><td>${e(label(pay.method))}<br><small>${e(pay.transactionRef)}</small></td><td>${e(inv?.currency || 'EGP')} ${e(Number(pay.amountPaid).toLocaleString('id-ID'))}</td><td><div class="table-actions">${button('verify-payment', 'Verifikasi Lunas', pay.id)}${button('reject-payment', 'Tolak', pay.id, 'btn-danger')}</div></td></tr>`;
+      return `<tr><td><strong>${e(student?.name || '—')}</strong><br><small>${e(student?.nia || 'Calon Murid')}</small></td><td>${e(inv?.title || '—')}</td><td>${e(label(pay.method))}<br><small>${e(pay.transactionRef)}</small></td><td class="num-cell">${e(inv?.currency || 'EGP')} ${e(Number(pay.amountPaid).toLocaleString('id-ID'))}</td><td><div class="table-actions">${button('verify-payment', 'Verifikasi Lunas', pay.id, 'btn-sm')}${button('reject-payment', 'Tolak', pay.id, 'btn-danger btn-sm')}</div></td></tr>`;
     }).join('')}</tbody></table></div>` : ''}
-    <h3 style="margin:16px 0 8px">Daftar Tagihan (${invoices.length})</h3>
-    <div class="table-wrap"><table><thead><tr><th>Murid</th><th>Tagihan & Skema</th><th>Nominal</th><th>Jatuh Tempo</th><th>Status</th></tr></thead><tbody>${invoices.length ? invoices.slice(0, 50).map(inv => {
+    <h3 class="panel-subhead">Daftar Tagihan (${invoices.length})</h3>
+    <div class="table-wrap"><table><thead><tr><th>Murid</th><th>Tagihan &amp; Skema</th><th>Nominal</th><th>Jatuh Tempo</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${invoices.length ? invoices.slice(0, 60).map(inv => {
       const student = byId(db.tables.users, inv.studentId);
-      return `<tr><td>${e(student?.name || '—')}<br><small>${e(student?.nia || 'Calon Murid')}</small></td><td><strong>${e(inv.title)}</strong><br><small>${e(label(inv.periodScheme))}${inv.periodLabel ? ` · ${e(inv.periodLabel)}` : ''} · Tanpa cicilan</small></td><td>${e(inv.currency)} ${e(Number(inv.amount).toLocaleString('id-ID'))}</td><td>${e(formatDate(inv.dueDate))}</td><td>${badge(inv.status)}</td></tr>`;
-    }).join('') : '<tr><td colspan="5">Belum ada tagihan sesuai filter.</td></tr>'}</tbody></table></div>
-    <p class="file-note" style="margin-top:10px">Integrasi otomatis payment gateway KRIS/QRIS membutuhkan kredensial merchant &amp; webhook secret dari pemilik di Supabase Edge Function Secrets (<code>KRIS_MERCHANT_ID</code>, <code>KRIS_API_KEY</code>, <code>KRIS_WEBHOOK_SECRET</code>).</p></section>`;
+      return `<tr><td><strong>${e(student?.name || '—')}</strong><br><small>${e(student?.nia || 'Calon Murid')}</small></td><td><strong>${e(inv.title)}</strong><br><small>${e(label(inv.periodScheme))}${inv.periodLabel ? ` · ${e(inv.periodLabel)}` : ''} · Tanpa cicilan</small></td><td class="num-cell">${e(inv.currency)} ${e(Number(inv.amount).toLocaleString('id-ID'))}</td><td class="num-cell">${e(formatDate(inv.dueDate))}</td><td>${badge(inv.status)}</td><td><div class="table-actions">${inv.status !== 'paid' ? button('mark-invoice-paid', 'Lunas', inv.id, 'btn-secondary btn-sm') : ''}${button('delete-invoice', 'Hapus', inv.id, 'btn-danger btn-sm')}</div></td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty-cell">Belum ada tagihan sesuai filter.</td></tr>'}</tbody></table></div>
+    <p class="file-note" style="margin-top:10px">Integrasi otomatis payment gateway KRIS/QRIS membutuhkan kredensial merchant &amp; webhook secret di Supabase Edge Function Secrets (<code>KRIS_MERCHANT_ID</code>, <code>KRIS_API_KEY</code>, <code>KRIS_WEBHOOK_SECRET</code>).</p></section>`;
 }
 const MEDIA_CAT_LABELS = {logo: 'Logo Resmi Markaz', pengajar: 'Foto & Profil Pengajar', fasilitas: 'Foto Fasilitas & Ruang', kegiatan: 'Foto Kegiatan & Pencapaian'};
 function siteMediaManagement(db) {
   const items = (db.tables.siteMedia || []).slice().sort((a, b) => a.category.localeCompare(b.category) || (Number(a.sortOrder) || 0) - (Number(b.sortOrder) || 0));
   return `<section id="galeri" class="panel">${panelHeading('Logo, Foto Guru & Galeri Kegiatan', 'Atur & crop logo resmi sesuai bingkai aplikasi/web, serta unggah foto pengajar, fasilitas, dan dokumentasi kegiatan ke Supabase Storage (media-publik).', `${button('edit-logo-frame', `${icon('edit')}Atur & Crop Logo`, '', 'btn-orange')} ${button('add-site-media', `${icon('upload')}Unggah Foto Galeri`)}`)}
     <div class="table-wrap"><table><thead><tr><th>Pratinjau</th><th>Kategori</th><th>Judul &amp; Keterangan</th><th>Status</th><th>Aksi</th></tr></thead><tbody>
-    ${items.length ? items.map(item => `<tr><td>${safeUrl(item.imageUrl) ? `<img src="${e(safeUrl(item.imageUrl))}" alt="${e(item.title)}" style="width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid #dbe6f0">` : '—'}</td><td>${badge('blue', MEDIA_CAT_LABELS[item.category] || item.category)}</td><td><strong>${e(item.title)}</strong>${item.subtitle ? `<br><small>${e(item.subtitle)}</small>` : ''}${item.description ? `<br><small class="muted">${e(item.description.slice(0, 90))}</small>` : ''}</td><td>${badge(item.published ? 'active' : 'suspended', item.published ? 'Tampil di web' : 'Disembunyikan')}</td><td><div class="table-actions">${button('edit-site-media', 'Edit', item.id, 'btn-secondary')}${button('remove-site-media', 'Hapus', item.id, 'btn-danger')}</div></td></tr>`).join('') : '<tr><td colspan="5">Belum ada foto atau logo yang diunggah. Klik tombol Unggah Foto / Logo di atas (pastikan SQL 11 sudah dijalankan).</td></tr>'}
+    ${items.length ? items.map(item => `<tr><td>${safeUrl(item.imageUrl) ? `<img src="${e(safeUrl(item.imageUrl))}" alt="${e(item.title)}" style="width:56px;height:56px;object-fit:cover;border-radius:10px;border:1px solid #dbe6f0">` : '—'}</td><td>${badge('blue', MEDIA_CAT_LABELS[item.category] || item.category)}</td><td><strong>${e(item.title)}</strong>${item.subtitle ? `<br><small>${e(item.subtitle)}</small>` : ''}${item.description ? `<br><small class="muted">${e(item.description.slice(0, 90))}</small>` : ''}</td><td>${badge(item.published ? 'active' : 'suspended', item.published ? 'Tampil di web' : 'Disembunyikan')}</td><td><div class="table-actions">${button('edit-site-media', 'Edit', item.id, 'btn-secondary btn-sm')}${button('remove-site-media', 'Hapus', item.id, 'btn-danger btn-sm')}</div></td></tr>`).join('') : '<tr><td colspan="5" class="empty-cell">Belum ada foto atau logo yang diunggah. Klik tombol Unggah Foto Galeri di atas.</td></tr>'}
     </tbody></table></div></section>`;
+}
+function testimonialManagementShell() {
+  return `<section id="testimoni" class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Testimoni Beranda</h2>
+        <p>Tinjau, tambahkan, atau hapus testimoni murid dan wali murid yang tampil di halaman beranda Markaz.</p>
+      </div>
+      <div class="card-actions">
+        <button type="button" class="btn btn-sm" data-admin-add-testi>${icon('plus')}<span>Tambah Testimoni</span></button>
+        <button type="button" class="btn btn-secondary btn-sm" data-admin-refresh-testi>Muat Ulang</button>
+      </div>
+    </div>
+    <div id="admin-testimoni-mount"><p class="file-note">Memuat daftar testimoni…</p></div>
+  </section>`;
 }
 function filteredEvaluations(db) {
   const q = String(ui.gradeQuery || '').trim().toLowerCase();
@@ -1095,28 +1149,246 @@ function staffContent(user, db) {
   const students = db.tables.users.filter(s => s.role === 'student');
   const stats = `${globalBannerHtml(db)}<section id="overview"><div class="stats-grid">${stat('Total murid', students.length, 'users', 'Akun dasar terdaftar')}${stat('Menunggu pembayaran', db.tables.enrollments.filter(s => s.status === 'pending').length, 'clock', 'Pengajuan perlu diverifikasi')}${stat('Langganan aktif', getAllActiveEnrollments(db).length, 'check', 'Program dan paket terverifikasi')}${stat('Materi tersimpan', db.tables.materials.length, 'video', 'Video, modul dan kuis')}</div></section>`;
   const backup = user.role === 'executive' ? `<section id="cadangan" class="panel">${panelHeading('Backup database Supabase', 'Ekspor snapshot data operasional Markaz. Berkas video tetap berada di Storage.')}<div class="backup-tools"><div class="card-actions">${button('backup', 'Ekspor Snapshot Database (.json)', '', 'btn-secondary')}${button('export-csv', 'Ekspor CSV Murid', '', 'btn-secondary')}${button('export-attendance-csv', 'Ekspor CSV Absensi', '', 'btn-secondary')}${button('export-evaluations-csv', 'Ekspor CSV Nilai', '', 'btn-secondary')}</div><p class="file-note">Snapshot diambil dari Supabase. Berkas video tetap berada di Supabase Storage.</p></div></section>` : '';
-  return stats + customWidgetsSection(user.role, db) + (user.role === 'executive' ? analyticsSection(db) + staffManagement(user, db) + programManagement(db) + teacherManagement(db) : '') + verificationSection(db) + financeSection(db) + studentManagement(user, db) + staffGradesSection(db) + siteMediaManagement(db) + materialSection(user, db) + announcementsSection(db, true) + schedulesSection(user, db) + backup;
+  return stats + quizSectionShell(user.role) + customWidgetsSection(user.role, db) + (user.role === 'executive' ? analyticsSection(db) + staffManagement(user, db) + programManagement(db) + teacherManagement(db) : '') + verificationSection(db) + financeSection(db) + studentManagement(user, db) + staffGradesSection(db) + siteMediaManagement(db) + testimonialManagementShell() + materialSection(user, db) + announcementsSection(db, true) + schedulesSection(user, db) + backup;
 }
 const NAV = {
-  student: [['overview','home','Ringkasan'],['langganan','book','Program'],['keuangan','file','Tagihan'],['materi','video','Materi'],['kta','id','KTA'],['jadwal','calendar','Jadwal'],['riwayat','check','Kehadiran'],['evaluasi','edit','Nilai & Mutaba’ah'],['kabar','bell','Kabar']],
-  teacher: [['overview','home','Ringkasan'],['absensi','check','Absensi'],['materi','video','Materi'],['jadwal','calendar','Jadwal'],['kabar','bell','Kabar']],
-  admin: [['overview','home','Ringkasan'],['verifikasi','check','Verifikasi'],['keuangan','file','Keuangan'],['santri','users','Murid & KTA'],['nilai','edit','Nilai Ujian'],['galeri','upload','Galeri & Logo'],['materi','video','Materi'],['kabar','bell','Kabar'],['jadwal','calendar','Jadwal']],
-  executive: [['overview','home','Ringkasan'],['analitik','chart','Analitik'],['staf','shield','Akun Staf'],['program','book','Program'],['guru','users','Guru'],['verifikasi','check','Verifikasi'],['keuangan','file','Keuangan'],['santri','id','Murid & KTA'],['nilai','edit','Nilai Ujian'],['galeri','upload','Galeri & Logo'],['materi','video','Materi'],['kabar','bell','Kabar'],['jadwal','calendar','Jadwal'],['cadangan','download','Backup']]
+  student: [['overview','home','Ringkasan'],['kuis','spark','Kuis'],['langganan','book','Program'],['keuangan','file','Tagihan'],['materi','video','Materi'],['kta','id','KTA'],['jadwal','calendar','Jadwal'],['riwayat','check','Kehadiran'],['evaluasi','edit','Nilai & Mutaba’ah'],['kabar','bell','Kabar']],
+  teacher: [['overview','home','Ringkasan'],['kuis','spark','Kuis'],['absensi','check','Absensi'],['rekap-nilai','edit','Nilai'],['materi','video','Materi'],['jadwal','calendar','Jadwal'],['kabar','bell','Kabar']],
+  admin: [['overview','home','Ringkasan'],['kuis','spark','Kuis'],['verifikasi','check','Verifikasi'],['keuangan','file','Keuangan'],['santri','users','Murid & KTA'],['nilai','edit','Nilai Ujian'],['galeri','upload','Galeri & Logo'],['testimoni','spark','Testimoni'],['materi','video','Materi'],['kabar','bell','Kabar'],['jadwal','calendar','Jadwal']],
+  executive: [['overview','home','Ringkasan'],['kuis','spark','Kuis'],['analitik','chart','Analitik'],['staf','shield','Akun Staf'],['program','book','Program'],['guru','users','Guru'],['verifikasi','check','Verifikasi'],['keuangan','file','Keuangan'],['santri','id','Murid & KTA'],['nilai','edit','Nilai Ujian'],['galeri','upload','Galeri & Logo'],['testimoni','spark','Testimoni'],['materi','video','Materi'],['kabar','bell','Kabar'],['jadwal','calendar','Jadwal'],['cadangan','download','Backup']]
 };
+function avatarKey(userId) {
+  return `markaz:avatar:${String(userId || 'guest')}`;
+}
+function getUserAvatar(userId) {
+  try {
+    const val = localStorage.getItem(avatarKey(userId));
+    return val && /^data:image\/(jpeg|png|webp);base64,/i.test(val) ? val : '';
+  } catch {
+    return '';
+  }
+}
+function saveUserAvatar(userId, dataUrl) {
+  try {
+    if (dataUrl) localStorage.setItem(avatarKey(userId), dataUrl);
+    else localStorage.removeItem(avatarKey(userId));
+  } catch {
+    throw new Error('Penyimpanan browser penuh. Coba pilih foto dengan ukuran lebih kecil.');
+  }
+}
+function renderAvatar(user, extraClass = '') {
+  const photo = user?.id ? getUserAvatar(user.id) : '';
+  const cls = extraClass ? `avatar ${extraClass}` : 'avatar';
+  return `<span class="${cls}">${photo ? `<img src="${photo}" alt="Foto profil ${e(user.name)}">` : e(initials(user?.name || 'M'))}</span>`;
+}
+function cropAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Pilih berkas gambar (JPG, PNG, atau WebP).'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      reject(new Error('Ukuran foto maksimal 5 MB.'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca berkas foto.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tidak dapat diproses.'));
+      img.onload = () => {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = Math.floor((img.naturalWidth - minSide) / 2);
+        const sy = Math.floor((img.naturalHeight - minSide) / 2);
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        let dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+        if (dataUrl.length > 44000) dataUrl = canvas.toDataURL('image/jpeg', 0.52);
+        resolve(dataUrl);
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function refreshAvatarElements(user) {
+  if (!user) return;
+  const html = renderAvatar(user);
+  document.querySelectorAll('[data-action="open-profile"] .avatar').forEach(el => {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
+  });
+}
+let avatarSyncListenerBound = false;
+function initFirebaseAvatarSync(user) {
+  if (!user) return;
+  const pullFromCloud = async () => {
+    const authState = getFirebaseAuthState();
+    if (!authState.user) return;
+    try {
+      const remote = await loadFirebaseProfilePhoto();
+      if (remote && typeof remote.photoDataUrl === 'string') {
+        const localPhoto = getUserAvatar(user.id);
+        if (remote.photoDataUrl && remote.photoDataUrl !== localPhoto) {
+          saveUserAvatar(user.id, remote.photoDataUrl);
+          refreshAvatarElements(user);
+        } else if (!remote.photoDataUrl && localPhoto) {
+          await saveFirebaseProfilePhoto({ markazUserId: user.id, displayName: user.name, photoDataUrl: localPhoto });
+        }
+      }
+    } catch (err) {
+      console.warn('[Firebase Avatar Sync]', err?.message || err);
+    }
+  };
+  initFirebase().then(() => {
+    if (!avatarSyncListenerBound) {
+      avatarSyncListenerBound = true;
+      onFirebaseAuthChange(() => {
+        const cur = currentUser();
+        if (cur) pullFromCloud();
+      });
+    }
+    pullFromCloud();
+  });
+}
+function openProfileModal() {
+  const db = getDatabase(), user = currentUser(db);
+  if (!user) return;
+  const hasPhoto = Boolean(getUserAvatar(user.id));
+  const multiRoles = getAvailableProfiles();
+  const roleLabel = ROLES[user.role]?.label || user.role;
+  const idText = user.nia || user.code || 'Calon Murid';
+  const fbState = getFirebaseAuthState();
+  const view = openDialog('Profil Pengguna', `
+    <div class="profile-modal-card">
+      <div data-profile-preview>${renderAvatar(user, 'profile-modal-avatar')}</div>
+      <div>
+        <h3 style="margin:0 0 4px">${e(user.name)}</h3>
+        ${badge('blue', roleLabel)}
+      </div>
+      <div class="profile-modal-actions">
+        <label class="btn btn-sm" for="profile-photo-input" style="cursor:pointer">
+          ${icon('upload')}<span>${hasPhoto ? 'Ganti Foto Profil' : 'Unggah Foto Profil'}</span>
+          <input id="profile-photo-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+        </label>
+        ${hasPhoto ? '<button type="button" class="btn btn-danger btn-sm" data-remove-avatar>Hapus Foto</button>' : ''}
+      </div>
+      ${fbState.user
+        ? `<p class="file-note" style="margin:0;color:#047857;font-weight:700">Foto profil tersinkron dengan Firebase (${e(fbState.email || 'Google')}).</p>`
+        : `<div style="display:grid;gap:8px;justify-items:center"><p class="file-note" style="margin:0">Hubungkan akun Google agar foto profil tersimpan ke Firebase di semua perangkat.</p><button type="button" class="btn btn-orange btn-sm" data-profile-google-sync>Hubungkan Google (Firebase)</button></div>`}
+      <div class="profile-meta-grid">
+        <div><span>Identitas</span><strong>${e(idText)}</strong></div>
+        <div><span>Email</span><strong>${e(user.email || '—')}</strong></div>
+        <div><span>Peran</span><strong>${e(roleLabel)}</strong></div>
+        <div><span>Domisili / Jabatan</span><strong>${e(user.domicile || user.title || 'Hayy Sabik, Kairo')}</strong></div>
+      </div>
+      <div class="profile-modal-actions" style="margin-top:4px">
+        ${multiRoles.length > 1 ? '<button type="button" class="btn btn-secondary btn-sm" data-profile-switch>Ganti Peran</button>' : ''}
+        <button type="button" class="btn btn-secondary btn-sm" data-profile-logout>${icon('logout')}Keluar</button>
+      </div>
+    </div>
+  `);
+  const input = $('#profile-photo-input', view.dialog);
+  input?.addEventListener('change', async () => {
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await cropAvatarFile(file);
+      saveUserAvatar(user.id, dataUrl);
+      let synced = false;
+      try {
+        const res = await saveFirebaseProfilePhoto({ markazUserId: user.id, displayName: user.name, photoDataUrl: dataUrl });
+        synced = Boolean(res?.synced);
+      } catch (fbErr) {
+        console.warn('[Firebase Avatar Save]', fbErr);
+      }
+      view.close();
+      refreshAvatarElements(user);
+      if (page === 'dev') renderDevConsole(); else renderDashboard();
+      showToast(synced ? 'Foto profil tersimpan & tersinkron ke Firebase!' : 'Foto profil diperbarui di perangkat ini.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
+  $('[data-remove-avatar]', view.dialog)?.addEventListener('click', async () => {
+    saveUserAvatar(user.id, '');
+    try {
+      await saveFirebaseProfilePhoto({ markazUserId: user.id, displayName: user.name, photoDataUrl: '' });
+    } catch {}
+    view.close();
+    if (page === 'dev') renderDevConsole(); else renderDashboard();
+    showToast('Foto profil dihapus.');
+  });
+  $('[data-profile-google-sync]', view.dialog)?.addEventListener('click', async ev => {
+    const btn = ev.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'Menghubungkan…';
+    try {
+      await signInFirebaseGoogle();
+      const localPhoto = getUserAvatar(user.id);
+      if (localPhoto) {
+        await saveFirebaseProfilePhoto({ markazUserId: user.id, displayName: user.name, photoDataUrl: localPhoto });
+      }
+      view.close();
+      openProfileModal();
+      showToast('Akun Google terhubung ke Firebase!', 'success');
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = 'Hubungkan Google (Firebase)';
+      showToast(err?.message || 'Gagal menghubungkan Google.', 'error');
+    }
+  });
+  $('[data-profile-switch]', view.dialog)?.addEventListener('click', () => {
+    view.close();
+    handleAction('switch-role', '', null);
+  });
+  $('[data-profile-logout]', view.dialog)?.addEventListener('click', async () => {
+    view.close();
+    await clearSession();
+    location.assign('login.html');
+  });
+}
+function streakFireTier(count = 0) {
+  const n = Number(count || 0);
+  if (n >= 30) return { key: 'emerald', label: 'Api Hijau Zamrud', nextAt: null };
+  if (n >= 20) return { key: 'purple', label: 'Api Ungu', nextAt: 30 };
+  if (n >= 10) return { key: 'blue', label: 'Api Biru', nextAt: 20 };
+  if (n >= 5) return { key: 'crimson', label: 'Api Merah', nextAt: 10 };
+  if (n >= 1) return { key: 'orange', label: 'Api Oranye', nextAt: 5 };
+  return { key: 'idle', label: 'Belum Menyala', nextAt: 1 };
+}
+function animatedFlameSvg(tierKey = 'orange', size = 24) {
+  return `<span class="streak-fire-anim is-${e(tierKey)}" style="--fire-sz:${size}px" aria-hidden="true">
+    <svg viewBox="0 0 36 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path class="flame-outer" d="M19.6 2.8C22 10.2 15.6 14 15.6 19.6C12.7 17.8 11.2 14.8 11.2 14.8C6.6 20.6 5.2 30.8 12.6 36.2C22.4 41.6 32.8 33.4 29.8 21.8C28.4 16.8 25.4 13.6 25.4 13.6C25.4 17.6 22.8 19.6 22.8 19.6C25.4 12.2 19.6 2.8 19.6 2.8Z"/>
+      <path class="flame-mid" d="M18.6 14.6C19.8 19.2 15.4 21.8 15.4 25.8C13.6 24.4 12.8 22.4 12.8 22.4C10.4 26.2 10.6 32.2 15.2 34.8C21.2 37.8 26.8 32.6 25.2 25.6C24.2 21.8 21.6 18.8 18.6 14.6Z"/>
+      <path class="flame-core" d="M18.2 23.4C16.2 26.2 15.2 29.4 17.2 32.4C19.4 34.4 22.6 32.4 22.2 28.6C21.8 26.2 20 24.8 18.2 23.4Z"/>
+      <circle class="flame-spark s1" cx="11" cy="11" r="1.8"/>
+      <circle class="flame-spark s2" cx="26" cy="9" r="1.6"/>
+      <circle class="flame-spark s3" cx="18" cy="4" r="1.4"/>
+    </svg>
+  </span>`;
+}
 function taaloHeroMarkup(user, db) {
   const firstName = user.name.trim().split(/\s+/)[0] || user.name;
   let mood = 'curious';
-  let speechText = 'Sentuh Taalo untuk interaksi cepat.';
+  let speechText = 'Sentuh Taalo untuk melihat ekspresi lucunya!';
   let sheetHtml = '';
 
   if (user.role === 'student') {
     const streak = streakFor(user.id, db);
+    const tier = streakFireTier(streak.count);
     const visibleMaterials = db.tables.materials.filter(m => canViewMaterial(user, m, db));
     const doneCount = visibleMaterials.filter(m => db.tables.learning.some(l => l.studentId === user.id && l.materialId === m.id && l.done)).length;
     const pct = visibleMaterials.length ? Math.round((doneCount / visibleMaterials.length) * 100) : (getActiveEnrollments(user.id, db).length ? 12 : 0);
     if (streak.state === 'hadir') {
       mood = 'happy';
-      speechText = `Hadir hari ini. Rangkaian istiqomah mencapai ${streak.count} hari.`;
+      speechText = `Hadir hari ini · ${streak.count} hari (${tier.label})!`;
     } else if (!user.nia) {
       mood = 'curious';
       speechText = 'Pilih program belajar agar NIA resmi segera diterbitkan.';
@@ -1124,18 +1396,34 @@ function taaloHeroMarkup(user, db) {
       mood = 'curious';
       speechText = streak.message;
     }
-    const dotGlyph = st => st === 'hadir' ? icon('flame') : (st === 'freeze' || st === 'izin') ? icon('snow') : st === 'alpha' ? icon('close') : icon('clock');
+    const dotGlyph = st => st === 'hadir' ? animatedFlameSvg(tier.key === 'idle' ? 'orange' : tier.key, 20) : (st === 'freeze' || st === 'izin') ? icon('snow') : st === 'alpha' ? icon('close') : icon('clock');
     const showStreak = getFeatureFlags(db).kartu_streak !== false;
+    const tierPills = [
+      { key: 'orange', label: '1+', title: 'Api Oranye (1–4 hari)' },
+      { key: 'crimson', label: '5+', title: 'Api Merah (5–9 hari)' },
+      { key: 'blue', label: '10+', title: 'Api Biru (10–19 hari)' },
+      { key: 'purple', label: '20+', title: 'Api Ungu (20–29 hari)' },
+      { key: 'emerald', label: '30+', title: 'Api Hijau (30+ hari)' }
+    ];
     sheetHtml = `<div class="dribbble-card-grid">
-      ${showStreak ? `<article class="dribbble-card">
+      ${showStreak ? `<article class="dribbble-card streak-tier-card is-${tier.key}" data-streak-card data-real-tier="${tier.key}">
         <div class="dribbble-card-head">
           <div class="dribbble-card-title">
-            <span class="dribbble-icon-badge orange">${icon('flame')}</span>
-            <div><strong>${streak.count} hari istiqomah</strong><small>${e(streak.state === 'freeze' ? 'Hari libur atau tanpa jadwal' : 'Pertahankan kehadiran rutin')}</small></div>
+            <span class="dribbble-icon-badge streak-badge-fire is-${tier.key}" data-streak-main-badge>${animatedFlameSvg(tier.key, 26)}</span>
+            <div>
+              <strong>${streak.count} hari istiqomah</strong>
+              <small data-streak-tier-caption>${e(tier.label)}${tier.nextAt ? ` · target ${tier.nextAt} hari` : ' · Level Tertinggi!'}</small>
+            </div>
           </div>
-          <span class="dribbble-metric-big orange">${streak.count}d</span>
+          <span class="dribbble-metric-big streak-metric-fire is-${tier.key}" data-streak-metric>${streak.count}d</span>
         </div>
-        <div class="dribbble-week-row">${streak.week.map(d => `<div class="dribbble-day-dot ${d.status}" title="${e(formatDate(d.date))} · ${e(label(d.status))}"><div class="dribbble-dot-circle">${dotGlyph(d.status)}</div><span>${d.day.slice(0, 3)}</span></div>`).join('')}</div>
+        <div class="dribbble-week-row">${streak.week.map(d => `<div class="dribbble-day-dot ${d.status} ${d.status === 'hadir' ? `is-fire-${tier.key}` : ''}" title="${e(formatDate(d.date))} · ${e(label(d.status))}"><div class="dribbble-dot-circle">${dotGlyph(d.status)}</div><span>${d.day.slice(0, 3)}</span></div>`).join('')}</div>
+        <div class="streak-tier-strip" aria-label="Tingkatan warna api streak">
+          <span class="streak-tier-hint">Evolusi Api:</span>
+          <div class="streak-tier-pills">
+            ${tierPills.map(tp => `<button type="button" class="streak-tier-chip is-${tp.key} ${tier.key === tp.key ? 'is-active' : ''}" data-preview-fire="${tp.key}" data-fire-label="${e(tp.title)}" title="${e(tp.title)}"><span class="streak-tier-dot"></span>${tp.label}</button>`).join('')}
+          </div>
+        </div>
       </article>` : ''}
       <article class="dribbble-card">
         <div class="dribbble-card-head">
@@ -1208,16 +1496,26 @@ function taaloHeroMarkup(user, db) {
     </div>`;
   }
 
-  return `<section class="dribbble-hero" data-taalo-stage data-taalo-role="${e(user.role)}" data-taalo-mood="${mood}">
+  return `<section class="dribbble-hero" data-taalo-stage data-taalo-role="${e(user.role)}" data-taalo-mood="${mood}" data-taalo-user="${e(user.name)}">
     <div class="dribbble-hero-sky">
       <div class="dribbble-hero-bar">
         <span class="dribbble-role-pill">${e(ROLES[user.role].label)}</span>
-        <span class="dribbble-date-pill">${e(formatDate(cairoDate()))}</span>
+        <div class="dribbble-bar-right">
+          <button type="button" class="taalo-sound-pill" data-taalo-sound-toggle aria-pressed="true" aria-label="Atur suara Taalo">Suara</button>
+          <span class="dribbble-date-pill">${e(formatDate(cairoDate()))}</span>
+        </div>
       </div>
-      <button type="button" class="taalo-stage-btn" data-taalo-trigger aria-label="Interaksi dengan maskot Taalo">${taaloSvgMarkup(mood)}</button>
       <div class="dribbble-greeting-wrap">
         <h1 tabindex="-1">Assalamu’alaikum, ${e(firstName)}!</h1>
-        <div class="dribbble-speech" data-taalo-bubble role="status">${e(speechText)}</div>
+        <p class="dribbble-speech" data-taalo-bubble role="status">${e(speechText)}</p>
+        <div class="taalo-sky-cta-bar">
+          <button type="button" class="taalo-sky-action-btn" data-taalo-trigger>Tanya Taalo 3D</button>
+          <a class="taalo-sky-action-btn is-orange" href="#kuis">${user.role === 'student' ? 'Mulai Kuis →' : 'Kelola Kuis →'}</a>
+        </div>
+      </div>
+      <div class="taalo-3d-sky-wrap">
+        <div class="taalo-3d-sky-host" data-taalo-3d-sky aria-label="Maskot 3D Taalo — sentuh berkali-kali untuk melihat ekspresi lucunya"></div>
+        <div class="taalo-sky-fallback">${taaloSvgMarkup(mood)}</div>
       </div>
     </div>
     <div class="dribbble-sheet">${sheetHtml}</div>
@@ -1229,17 +1527,245 @@ function renderDashboard() {
   if (page !== user.role) { location.replace(ROLES[user.role].page); return; }
   const nav = NAV[user.role];
   const links = nav.map(([id, glyph, title]) => `<a href="#${id}"><span class="nav-icon">${icon(glyph)}</span>${e(title)}</a>`).join('');
-  const mobileItems = nav.length <= 4 ? nav : nav.filter(([id]) => user.role === 'student' ? ['overview', 'langganan', 'materi', 'kta'].includes(id) : user.role === 'executive' ? ['overview', 'program', 'guru', 'verifikasi'].includes(id) : user.role === 'teacher' ? ['overview', 'absensi', 'materi', 'jadwal'].includes(id) : ['overview', 'verifikasi', 'santri', 'materi'].includes(id));
+  const headerLinks = nav.slice(0, 6).map(([id, , title]) => `<a href="#${id}">${e(title)}</a>`).join('');
+  const mobileItems = nav.length <= 4 ? nav : nav.filter(([id]) => user.role === 'student' ? ['overview', 'kuis', 'materi', 'kta'].includes(id) : user.role === 'executive' ? ['overview', 'kuis', 'program', 'verifikasi'].includes(id) : user.role === 'teacher' ? ['overview', 'kuis', 'absensi', 'materi'].includes(id) : ['overview', 'kuis', 'verifikasi', 'santri'].includes(id));
   const multiRoles = getAvailableProfiles();
   const switchRoleBtn = multiRoles.length > 1 ? button('switch-role', `${icon('shield')}Ganti Peran`, '', 'btn-secondary') : '';
-  root.innerHTML = `<aside class="sidebar">${brand(ROLES[user.role].label)}<div><span class="side-label">Ruang ${e(ROLES[user.role].label)}</span><nav class="side-nav" aria-label="Menu utama">${links}</nav></div><div class="sidebar-bottom">${switchRoleBtn}${button('logout', `${icon('logout')}Keluar`, '', 'btn-secondary')}<div class="profile-mini"><span class="avatar">${e(initials(user.name))}</span><div><strong>${e(user.name)}</strong><small>${e(user.nia || user.code || 'Calon Murid')}</small></div></div></div></aside>
-    <header class="mobile-header">${brand(ROLES[user.role].label)}<div class="table-actions">${multiRoles.length > 1 ? button('switch-role', 'Peran', '', 'btn-secondary btn-sm') : ''}<span class="avatar">${e(initials(user.name))}</span></div></header>
-    <main class="dash-main" id="dashboard-main">${taaloHeroMarkup(user, db)}
+  const idLabel = user.nia || user.code || ROLES[user.role].label;
+  const pwaInstallBtnSide = `<button type="button" class="pwa-install-btn is-full" data-pwa-install><span class="nav-icon">${icon('download')}</span><span data-pwa-label>Install Aplikasi</span></button>`;
+  const pwaInstallBtnMobile = `<button type="button" class="pwa-install-btn is-compact" data-pwa-install aria-label="Install Aplikasi Markaz">${icon('download')}<span data-pwa-label>Install</span></button>`;
+  root.innerHTML = `<aside class="sidebar">${brand(ROLES[user.role].label)}<div><span class="side-label">Ruang ${e(ROLES[user.role].label)}</span><nav class="side-nav" aria-label="Menu utama">${links}</nav></div><div class="sidebar-bottom">${pwaInstallBtnSide}${switchRoleBtn}${button('logout', `${icon('logout')}Keluar`, '', 'btn-secondary')}<button type="button" class="profile-mini-btn" data-action="open-profile" aria-label="Kelola profil dan foto">${renderAvatar(user)}<div><strong>${e(user.name)}</strong><small>${e(idLabel)}</small></div></button></div></aside>
+    <header class="mobile-header">${brand(ROLES[user.role].label)}<div class="mobile-header-actions">${pwaInstallBtnMobile}${multiRoles.length > 1 ? button('switch-role', 'Peran', '', 'btn-secondary btn-sm') : ''}<button type="button" class="avatar-btn" data-action="open-profile" aria-label="Profil dan foto ${e(user.name)}">${renderAvatar(user)}</button></div></header>
+    <main class="dash-main" id="dashboard-main">
+      <header class="dash-header-bar" aria-label="Navigasi cepat dashboard">
+        <nav class="dash-header-nav" aria-label="Tautan bagian dashboard">${headerLinks}${nav.length > 6 ? `<button type="button" class="btn btn-quiet btn-sm" data-action="more-nav" style="min-height:36px;padding:6px 10px">Lainnya…</button>` : ''}</nav>
+        <div class="dash-header-right">
+          ${pwaInstallBtnMobile}
+          ${multiRoles.length > 1 ? button('switch-role', 'Peran', '', 'btn-secondary btn-sm') : ''}
+          <button type="button" class="profile-chip-btn" data-action="open-profile" aria-label="Profil dan foto ${e(user.name)}">
+            ${renderAvatar(user)}
+            <span class="profile-chip-meta"><strong>${e(user.name)}</strong><small>${e(idLabel)}</small></span>
+          </button>
+        </div>
+      </header>
+      ${taaloHeroMarkup(user, db)}
     ${user.role === 'student' ? studentContent(user, db) : user.role === 'teacher' ? teacherContent(user, db) : staffContent(user, db)}
     </main><nav class="mobile-nav" aria-label="Navigasi dashboard">${mobileItems.map(([id, glyph, title]) => `<a href="#${id}"><span class="nav-icon">${icon(glyph)}</span>${e(title)}</a>`).join('')}${nav.length > 4 ? `<button type="button" data-action="more-nav"><span class="nav-icon">${icon('plus')}</span>Lainnya</button>` : ''}${nav.length <= 4 ? `<button data-action="logout"><span class="nav-icon">${icon('logout')}</span>Keluar</button>` : ''}</nav>`;
-  renderMaterials(); wirePageInputs(); initTaaloInteractions(root); updateScrollSpy(); ui.lastDate = cairoDate();
+  renderMaterials(); wirePageInputs(); initTaaloInteractions(root); mountQuizSection({ user, db, showToast, openDialog, ask }); if (user.role === 'admin' || user.role === 'executive') mountAdminTestimonials(); initFirebaseAvatarSync(user); initPWA(); updateScrollSpy(); ui.lastDate = cairoDate();
+}
+
+// ============================================================================
+// ADMIN & EXECUTIVE TESTIMONIAL MANAGER (Supabase markaz_testimoni + localStorage)
+// ============================================================================
+const TESTI_LOCAL_KEY = 'markaz:landing:testimonials';
+const TESTI_DELETED_KEY = 'markaz:landing:deleted-testimonials';
+
+function readLocalTestiList() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TESTI_LOCAL_KEY) || '[]');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+function readDeletedTestiIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(TESTI_DELETED_KEY) || '[]');
+    return new Set(Array.isArray(raw) ? raw : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function markTestiDeletedLocally(id) {
+  try {
+    const nextLocal = readLocalTestiList().filter(item => item.id !== id);
+    localStorage.setItem(TESTI_LOCAL_KEY, JSON.stringify(nextLocal));
+    const deleted = readDeletedTestiIds();
+    deleted.add(id);
+    localStorage.setItem(TESTI_DELETED_KEY, JSON.stringify([...deleted].slice(-100)));
+  } catch {}
+}
+
+function mountAdminTestimonials() {
+  const section = document.getElementById('testimoni');
+  const mount = document.getElementById('admin-testimoni-mount');
+  if (!section || !mount) return;
+
+  async function loadAndRender() {
+    mount.innerHTML = '<p class="file-note">Memuat daftar testimoni…</p>';
+    let remoteRows = [];
+    let tableReady = true;
+    try {
+      const { data, error } = await supabase
+        .from('markaz_testimoni')
+        .select('id, nama, peran, rating, pesan, dibuat_pada')
+        .order('dibuat_pada', { ascending: false })
+        .limit(80);
+      if (error) {
+        if (/42P01|PGRST205|does not exist|Could not find the table/i.test(String(error.message || error.code || ''))) {
+          tableReady = false;
+        } else {
+          throw error;
+        }
+      } else if (Array.isArray(data)) {
+        remoteRows = data.map(r => ({ ...r, source: 'supabase' }));
+      }
+    } catch (err) {
+      console.warn('Gagal membaca testimoni Supabase:', err);
+    }
+
+    const deletedIds = readDeletedTestiIds();
+    const seen = new Set(remoteRows.map(r => r.id));
+    const localRows = readLocalTestiList()
+      .filter(item => item?.id && !seen.has(item.id) && !deletedIds.has(item.id))
+      .map(item => ({ ...item, source: 'local', dibuat_pada: item.dibuat_pada || '' }))
+      .reverse();
+    const allItems = [...remoteRows, ...localRows];
+    const avgRating = allItems.length
+      ? (allItems.reduce((acc, item) => acc + (Number(item.rating) || 5), 0) / allItems.length).toFixed(1)
+      : '—';
+
+    mount.innerHTML = `
+      <div class="finance-kpi-strip" style="margin-bottom:14px">
+        <div class="finance-kpi-item"><span class="finance-kpi-label">Total Testimoni</span><strong class="num-val">${allItems.length}</strong></div>
+        <div class="finance-kpi-item"><span class="finance-kpi-label">Rata-rata Rating</span><strong class="num-val is-ok">${avgRating}${allItems.length ? ' / 5' : ''}</strong></div>
+        <div class="finance-kpi-item"><span class="finance-kpi-label">Status Tabel</span><strong class="num-val">${tableReady ? 'Aktif' : 'Lokal'}</strong></div>
+      </div>
+      ${!tableReady ? `<p class="file-note" style="margin-bottom:12px">Tabel <code>markaz_testimoni</code> belum terpasang di Supabase. Jalankan <code>sql/13_modul_kuis_interaktif.sql</code> agar testimoni dari pengunjung sinkron lintas perangkat.</p>` : ''}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Penulis &amp; Program</th><th>Rating</th><th>Isi Testimoni</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+          <tbody>
+            ${allItems.length ? allItems.map(item => {
+              const r = Math.max(1, Math.min(5, Math.round(Number(item.rating) || 5)));
+              const dateLabel = item.dibuat_pada ? formatDate(String(item.dibuat_pada).slice(0, 10)) : 'Lokal';
+              return `<tr>
+                <td><strong>${e(item.nama || 'Murid Markaz')}</strong><br><small>${e(item.peran || 'Murid Markaz')}</small></td>
+                <td class="num-cell"><strong>${r}.0</strong> <span class="admin-stars" aria-hidden="true">${'★'.repeat(r)}</span></td>
+                <td><p class="testi-quote-cell">"${e(item.pesan || '')}"</p></td>
+                <td class="num-cell"><small>${e(dateLabel)}</small></td>
+                <td><div class="table-actions"><button type="button" class="btn btn-danger btn-sm" data-admin-del-testi="${e(item.id)}" data-testi-source="${e(item.source)}">Hapus</button></div></td>
+              </tr>`;
+            }).join('') : '<tr><td colspan="5" class="empty-cell">Belum ada testimoni kiriman pengunjung. Klik Tambah Testimoni untuk membuat yang pertama.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    mount.querySelectorAll('[data-admin-del-testi]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const id = btn.dataset.adminDelTesti;
+        const src = btn.dataset.testiSource;
+        const ok = await ask('Hapus testimoni ini?', 'Testimoni akan dihapus permanen dari halaman beranda Markaz.', 'Hapus Testimoni');
+        if (!ok) return;
+        btn.disabled = true;
+        btn.textContent = 'Menghapus…';
+        try {
+          if (src === 'supabase') {
+            const { error } = await supabase.from('markaz_testimoni').delete().eq('id', id);
+            if (error) throw new Error(error.message);
+          }
+          markTestiDeletedLocally(id);
+          showToast('Testimoni berhasil dihapus.', 'success');
+          await loadAndRender();
+        } catch (err) {
+          showToast(`Gagal menghapus testimoni: ${err?.message || 'periksa izin RLS di Supabase.'}`, 'error');
+          btn.disabled = false;
+          btn.textContent = 'Hapus';
+        }
+      });
+    });
+  }
+
+  function openAddAdminTesti() {
+    const view = openDialog('Tambah Testimoni Beranda', `
+      <form class="stack" data-admin-testi-form>
+        <div class="form-group"><label for="adm-tm-nama">Nama Penulis</label><input id="adm-tm-nama" name="nama" required maxlength="60" placeholder="Contoh: Ahmad Fauzan"></div>
+        <div class="form-group"><label for="adm-tm-peran">Peran / Program</label><input id="adm-tm-peran" name="peran" required maxlength="70" value="Murid Program I'dadi Al-Azhar"></div>
+        <div class="form-group"><label for="adm-tm-rating">Rating (1–5)</label><select id="adm-tm-rating" name="rating"><option value="5" selected>5 — Sangat Baik</option><option value="4">4 — Baik</option><option value="3">3 — Cukup</option><option value="2">2 — Kurang</option><option value="1">1 — Buruk</option></select></div>
+        <div class="form-group"><label for="adm-tm-pesan">Isi Testimoni</label><textarea id="adm-tm-pesan" name="pesan" required minlength="10" maxlength="320" rows="3" placeholder="Tulis testimoni singkat dan jelas…"></textarea></div>
+        <div class="dialog-actions"><button type="button" class="btn btn-secondary" data-cancel-tm>Batal</button><button type="submit" class="btn" data-save-tm>Simpan Testimoni</button></div>
+      </form>
+    `);
+    const form = $('[data-admin-testi-form]', view.dialog);
+    $('[data-cancel-tm]', view.dialog).onclick = view.close;
+    form.onsubmit = async ev => {
+      ev.preventDefault();
+      const fd = new FormData(form);
+      const item = {
+        id: createId('testi'),
+        nama: String(fd.get('nama') || '').trim().slice(0, 60),
+        peran: String(fd.get('peran') || 'Murid Markaz').trim().slice(0, 70),
+        rating: Math.max(1, Math.min(5, Number(fd.get('rating')) || 5)),
+        pesan: String(fd.get('pesan') || '').trim().slice(0, 320)
+      };
+      if (item.nama.length < 2 || item.pesan.length < 10) {
+        showToast('Nama minimal 2 huruf dan testimoni minimal 10 karakter.', 'error');
+        return;
+      }
+      const saveBtn = $('[data-save-tm]', form);
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Menyimpan…';
+      try {
+        const { error } = await supabase.from('markaz_testimoni').insert({ ...item, disetujui: true });
+        if (error) {
+          const list = readLocalTestiList();
+          list.push(item);
+          localStorage.setItem(TESTI_LOCAL_KEY, JSON.stringify(list.slice(-30)));
+        }
+        view.close();
+        showToast('Testimoni baru berhasil ditambahkan ke beranda.', 'success');
+        await loadAndRender();
+      } catch {
+        const list = readLocalTestiList();
+        list.push(item);
+        localStorage.setItem(TESTI_LOCAL_KEY, JSON.stringify(list.slice(-30)));
+        view.close();
+        showToast('Testimoni tersimpan lokal dan siap tampil di beranda.', 'success');
+        await loadAndRender();
+      }
+    };
+  }
+
+  section.querySelector('[data-admin-add-testi]')?.addEventListener('click', openAddAdminTesti);
+  section.querySelector('[data-admin-refresh-testi]')?.addEventListener('click', () => loadAndRender());
+  loadAndRender();
 }
 function wirePageInputs() {
+  const streakCard = $('[data-streak-card]');
+  if (streakCard) {
+    const tierKeys = ['idle', 'orange', 'crimson', 'blue', 'purple', 'emerald'];
+    streakCard.querySelectorAll('[data-preview-fire]').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const nextTier = chip.dataset.previewFire || 'orange';
+        const fireLabel = chip.dataset.fireLabel || '';
+        tierKeys.forEach(k => streakCard.classList.remove(`is-${k}`));
+        streakCard.classList.add(`is-${nextTier}`);
+        const badge = streakCard.querySelector('[data-streak-main-badge]');
+        const metric = streakCard.querySelector('[data-streak-metric]');
+        const caption = streakCard.querySelector('[data-streak-tier-caption]');
+        if (badge) {
+          tierKeys.forEach(k => badge.classList.remove(`is-${k}`));
+          badge.classList.add(`is-${nextTier}`);
+          badge.innerHTML = animatedFlameSvg(nextTier, 26);
+        }
+        if (metric) {
+          tierKeys.forEach(k => metric.classList.remove(`is-${k}`));
+          metric.classList.add(`is-${nextTier}`);
+        }
+        if (caption && fireLabel) caption.textContent = `Pratinjau: ${fireLabel}`;
+        streakCard.querySelectorAll('.dribbble-day-dot.hadir').forEach(dot => {
+          tierKeys.forEach(k => dot.classList.remove(`is-fire-${k}`));
+          dot.classList.add(`is-fire-${nextTier}`);
+          const circle = dot.querySelector('.dribbble-dot-circle');
+          if (circle) circle.innerHTML = animatedFlameSvg(nextTier, 20);
+        });
+        streakCard.querySelectorAll('[data-preview-fire]').forEach(btn => btn.classList.toggle('is-active', btn === chip));
+      });
+    });
+  }
   const onMaterialSearch = debounce(value => { ui.materialQuery = value; renderMaterials(); }, 160);
   $('#material-search')?.addEventListener('input', event => onMaterialSearch(event.target.value));
   $('#material-subject')?.addEventListener('change', event => { ui.subject = event.target.value; renderMaterials(); });
@@ -1292,10 +1818,10 @@ function refreshAttendanceTable() {
 }
 function updateScrollSpy() {
   if (!root || !NAV[page]) return;
-  const links = $$('.sidebar a[href^="#"], .mobile-nav a[href^="#"]');
+  const links = $$('.sidebar a[href^="#"], .dash-header-nav a[href^="#"], .mobile-nav a[href^="#"]');
   const sections = NAV[page].map(([id]) => document.getElementById(id)).filter(Boolean);
   let selected = sections[0];
-  for (const section of sections) if (section.getBoundingClientRect().top <= 125) selected = section;
+  for (const section of sections) if (section.getBoundingClientRect().top <= 135) selected = section;
   if (window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 8) selected = sections.at(-1);
   links.forEach(link => {
     const active = link.hash === `#${selected?.id}`; link.classList.toggle('active', active);
@@ -1957,10 +2483,10 @@ function renderDevConsole() {
   const selectedTable = ui.devTable && TABLE_NAMES.includes(ui.devTable) ? ui.devTable : 'users';
   const rows = db.tables[selectedTable] || [];
   const sampleCols = rows.length ? Object.keys(rows[0]).slice(0, 6) : [];
-  root.innerHTML = `<aside class="sidebar">${brand('Developer Console', db)}<div><span class="side-label">Mode Developer (Rahasia)</span><nav class="side-nav"><a href="#dev-health">${icon('shield')}System Health</a><a href="#dev-flags">${icon('spark')}Feature Flags</a><a href="#dev-widgets">${icon('plus')}Feature Builder</a><a href="#dev-db">${icon('chart')}DB Explorer</a><a href="executive-dash.html">${icon('arrow')}Dashboard Eksekutif</a></nav></div><div class="sidebar-bottom">${button('logout', `${icon('logout')}Keluar`, '', 'btn-secondary')}<div class="profile-mini"><span class="avatar">${e(initials(user.name))}</span><div><strong>${e(user.name)}</strong><small>DEV · ${e(user.code || 'EXE')}</small></div></div></div></aside>
-    <header class="mobile-header">${brand('Dev Console', db)}<span class="avatar">${e(initials(user.name))}</span></header>
+  root.innerHTML = `<aside class="sidebar">${brand('Developer Console', db)}<div><span class="side-label">Mode Developer (Rahasia)</span><nav class="side-nav"><a href="#dev-health">${icon('shield')}System Health</a><a href="#dev-flags">${icon('spark')}Feature Flags</a><a href="#dev-widgets">${icon('plus')}Feature Builder</a><a href="#dev-db">${icon('chart')}DB Explorer</a><a href="executive-dash.html">${icon('arrow')}Dashboard Eksekutif</a></nav></div><div class="sidebar-bottom">${button('logout', `${icon('logout')}Keluar`, '', 'btn-secondary')}<button type="button" class="profile-mini-btn" data-action="open-profile" aria-label="Profil ${e(user.name)}">${renderAvatar(user)}<div><strong>${e(user.name)}</strong><small>DEV · ${e(user.code || 'EXE')}</small></div></button></div></aside>
+    <header class="mobile-header">${brand('Dev Console', db)}<div class="mobile-header-actions"><button type="button" class="avatar-btn" data-action="open-profile" aria-label="Profil ${e(user.name)}">${renderAvatar(user)}</button></div></header>
     <main class="dash-main" id="dashboard-main">
-      <div class="dash-top"><div class="welcome"><span class="page-kicker">Markaz Dev Console · Akses Terproteksi RLS Eksekutif</span><h1 tabindex="-1">Pusat Kendali Developer</h1><p>Pantau kesehatan Supabase, aktif/nonaktifkan fitur secara real-time, tambah widget/fitur kustom tanpa edit kode, dan inspeksi seluruh tabel.</p></div><div class="card-actions"><a class="btn btn-secondary btn-sm" href="executive-dash.html">← Dashboard Eksekutif</a><a class="btn btn-secondary btn-sm" href="index.html" target="_blank">Lihat Web ↗</a></div></div>
+      <div class="dash-top"><div class="welcome"><span class="page-kicker">Markaz Dev Console · Akses Terproteksi RLS Eksekutif</span><h1 tabindex="-1">Pusat Kendali Developer</h1><p>Pantau kesehatan Supabase, aktif/nonaktifkan fitur secara real-time, tambah widget/fitur kustom tanpa edit kode, dan inspeksi seluruh tabel.</p></div><div class="card-actions"><a class="btn btn-secondary btn-sm" href="executive-dash.html">← Dashboard Eksekutif</a><a class="btn btn-secondary btn-sm" href="index.html" target="_blank" rel="noopener noreferrer">Lihat Web ↗</a></div></div>
       <section id="dev-health" class="panel">${panelHeading('System Health & Edge Functions', 'Uji koneksi real-time seluruh Edge Function Supabase dan statistik tabel aktif.', button('dev-ping-all', `${icon('spark')}Uji Semua Edge Function`))}
         <div class="stats-grid">${stat('Total Tabel Aktif', TABLE_NAMES.length, 'chart', 'Single Supabase Project')}${stat('Total Pengguna', db.tables.users.length, 'users', 'Santri + Staf')}${stat('Program & Maddah', `${db.tables.programs.length} / ${db.tables.subjects.length}`, 'book', 'Katalog aktif')}${stat('Galeri & Logo', (db.tables.siteMedia || []).length, 'upload', 'Bucket media-publik')}</div>
         <div id="dev-ping-results" style="margin-top:14px"><p class="file-note">Klik tombol "Uji Semua Edge Function" untuk mengecek status live <code>buat-akun-markaz</code>, <code>hyper-service</code>, <code>webhook-pembayaran-kris</code>, dan <code>sinkron-absensi-sheets</code>.</p></div>
@@ -2118,8 +2644,12 @@ function openMoreNavigation() {
   const links = NAV[user.role];
   const view = openDialog('Semua menu', `<nav class="side-nav">${links.map(([id, glyph, title]) => `<a href="#${id}" data-jump="${id}"><span class="nav-icon">${icon(glyph)}</span>${e(title)}</a>`).join('')}${button('logout', `${icon('logout')}Keluar`, '', 'btn-secondary')}</nav>`);
   $$('[data-jump]', view.dialog).forEach(link => link.onclick = event => {
-    event.preventDefault(); const target = document.getElementById(link.dataset.jump); view.close();
-    history.replaceState(null, '', `#${link.dataset.jump}`); target?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    event.preventDefault();
+    const targetId = link.dataset.jump;
+    const target = document.getElementById(targetId);
+    view.close();
+    history.replaceState(null, '', `#${targetId}`);
+    if (target) smoothScrollTo(target, window.innerWidth <= 960 ? 84 : 92);
     requestAnimationFrame(updateScrollSpy);
   });
 }
@@ -2127,6 +2657,7 @@ async function handleAction(action, id, element) {
   switch (action) {
     case 'logout': activeView?.close(); await clearSession(); location.assign('login.html'); break;
     case 'more-nav': openMoreNavigation(); break;
+    case 'open-profile': openProfileModal(); break;
     case 'enroll': openEnrollment(); break;
     case 'play': await openCinema(id); break;
     case 'toggle-done': {
@@ -2279,6 +2810,22 @@ async function handleAction(action, id, element) {
     }
     case 'verify-payment': if (await ask('Verifikasi pembayaran lunas?', 'Status tagihan akan diubah menjadi Lunas.')) { verifyPayment(id, 'verified'); await flushDatabaseWrites(); renderDashboard(); showToast('Pembayaran terverifikasi lunas.', 'success'); } break;
     case 'reject-payment': if (await ask('Tolak konfirmasi pembayaran?', 'Tagihan kembali menjadi Belum dibayar agar murid dapat mengirim ulang bukti yang valid.')) { verifyPayment(id, 'rejected'); await flushDatabaseWrites(); renderDashboard(); showToast('Konfirmasi pembayaran ditolak.'); } break;
+    case 'mark-invoice-paid': {
+      const db = getDatabase(), inv = byId(db.tables.invoices, id);
+      const st = inv ? byId(db.tables.users, inv.studentId) : null;
+      if (await ask('Tandai tagihan ini Lunas?', `Tagihan "${inv?.title || 'Tagihan'}" milik ${st?.name || 'murid'} akan ditandai sebagai Lunas.`, 'Tandai Lunas')) {
+        markInvoicePaid(id); await flushDatabaseWrites(); renderDashboard(); showToast('Tagihan ditandai Lunas.', 'success');
+      }
+      break;
+    }
+    case 'delete-invoice': {
+      const db = getDatabase(), inv = byId(db.tables.invoices, id);
+      const st = inv ? byId(db.tables.users, inv.studentId) : null;
+      if (await ask('Hapus tagihan ini?', `Tagihan "${inv?.title || 'Tagihan'}" milik ${st?.name || 'murid'} beserta riwayat konfirmasi pembayarannya akan dihapus permanen.`, 'Hapus Tagihan')) {
+        removeInvoice(id); await flushDatabaseWrites(); renderDashboard(); showToast('Tagihan berhasil dihapus.', 'success');
+      }
+      break;
+    }
     case 'manage-kta': openKtaStatus(id); break;
     case 'master-name': openMasterName(id); break;
     case 'edit-logo-frame': openLogoEditor(); break;
@@ -2460,6 +3007,18 @@ export async function bootstrap() {
   }
   try { initMotionEnhancements(root); } catch (error) { console.warn('Motion enhancement skipped:', error); }
   document.addEventListener('click', event => {
+    const hashLink = event.target.closest('a[href^="#"]');
+    if (hashLink && !hashLink.dataset.action && !hashLink.dataset.jump) {
+      const id = hashLink.getAttribute('href').slice(1);
+      const target = id ? document.getElementById(id) : null;
+      if (target) {
+        event.preventDefault();
+        history.replaceState(null, '', `#${id}`);
+        smoothScrollTo(target, window.innerWidth <= 960 ? 84 : 92);
+        requestAnimationFrame(updateScrollSpy);
+        return;
+      }
+    }
     const target = event.target.closest('[data-action]'); if (!target || target.disabled) return;
     event.preventDefault(); Promise.resolve().then(() => handleAction(target.dataset.action, target.dataset.id || '', target)).catch(error => showToast(error.message, 'error'));
   });

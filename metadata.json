@@ -1,0 +1,8 @@
+{
+  "name": "Markaz At-Ta'allum",
+  "description": "Portal bimbingan belajar Ma'had Al-Azhar, Bahasa Arab, dan Tahfizh Al-Qur'an di Hayy Sabik, Kairo, Mesir dengan asisten AI Taalo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

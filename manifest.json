@@ -1,9 +1,8 @@
-
 {
-  "id": "/ATTEA/",
+  "id": "./",
   "name": "Markaz At-Ta'allum",
   "short_name": "At-Ta'allum",
-  "description": "Markaz At-Ta'allum — Membimbing Generasi dengan Ilmu dan Adab. Pusat bimbingan belajar Ma'had Al-Azhar dan Bahasa Arab di Hayy Sabik, Kairo, Mesir.",
+  "description": "Portal bimbingan belajar Ma'had Al-Azhar, Bahasa Arab, dan Tahfizh Al-Qur'an Markaz At-Ta'allum di Hayy Sabik, Kairo.",
   "lang": "id",
   "dir": "ltr",
   "start_url": "./index.html",
@@ -41,9 +40,9 @@
   ],
   "shortcuts": [
     {
-      "name": "Masuk Akun",
+      "name": "Masuk Portal",
       "short_name": "Masuk",
-      "description": "Masuk ke portal Markaz At-Ta'allum",
+      "description": "Masuk ke portal Murid, Guru, Admin, atau Eksekutif",
       "url": "./login.html",
       "icons": [
         {
@@ -54,9 +53,9 @@
       ]
     },
     {
-      "name": "Pendaftaran",
+      "name": "Pendaftaran Murid",
       "short_name": "Daftar",
-      "description": "Daftar program bimbingan Markaz At-Ta'allum",
+      "description": "Daftar akun baru Markaz At-Ta'allum",
       "url": "./register.html",
       "icons": [
         {

@@ -2,11 +2,15 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1677c8">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="At-Ta'allum">
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./assets/icons/icon-192.png">
-  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/icons/apple-touch-icon.png">
   <meta name="description" content="Markaz At-Ta'allum — Membimbing Generasi dengan Ilmu dan Adab. Pusat bimbingan belajar Ma'had Al-Azhar dan Bahasa Arab di Hayy Sabik, Kairo, Mesir.">
   <title>Markaz At-Ta'allum — Membimbing Generasi dengan Ilmu dan Adab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -44,12 +48,16 @@
 
     body.landing-page {
       margin: 0;
-      background: var(--sv-bg);
+      background: #ffffff;
       color: var(--sv-ink);
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       overflow-x: clip;
+    }
+
+    body.landing-page section[id] {
+      scroll-margin-top: 90px;
     }
 
     body.landing-page a {
@@ -152,21 +160,69 @@
     .lp-nav-links {
       display: flex;
       align-items: center;
-      gap: 26px;
+      gap: 22px;
       font-size: 13.5px;
-      font-weight: 500;
-      color: #4b4b57;
+      font-weight: 600;
+      color: #425368;
     }
     .lp-nav-links a {
+      white-space: nowrap;
+      padding: 6px 2px;
       transition: color .2s ease;
     }
     .lp-nav-links a:hover {
-      color: var(--sv-ink);
+      color: var(--sv-accent);
     }
     .lp-nav-actions {
       display: flex;
       align-items: center;
       gap: 8px;
+      flex-shrink: 0;
+    }
+    .lp-nav-toggle {
+      display: none;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 1px solid rgba(22, 119, 200, 0.16);
+      background: #f3f8fe;
+      color: var(--sv-ink);
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .lp-nav-toggle:hover { background: #e6f2ff; }
+    .lp-nav-toggle:active { transform: scale(0.93); }
+    .lp-mobile-menu {
+      pointer-events: auto;
+      width: min(1180px, 100%);
+      margin: 8px auto 0;
+      padding: 12px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(22, 119, 200, 0.14);
+      box-shadow: 0 20px 44px rgba(15, 58, 108, 0.14);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .lp-mobile-menu[hidden] { display: none; }
+    .lp-mobile-menu a {
+      padding: 11px 14px;
+      border-radius: 13px;
+      background: #f5faff;
+      color: #0f2b46;
+      font-size: 13.5px;
+      font-weight: 700;
+      text-align: center;
+      transition: background .18s ease, color .18s ease;
+    }
+    .lp-mobile-menu a:hover {
+      background: #e5f2ff;
+      color: var(--sv-accent);
     }
     .lp-link-btn {
       padding: 9px 15px;
@@ -402,8 +458,8 @@
     .landing-video__overlay {
       position: absolute;
       inset: auto 0 0 0;
-      padding: 18px 20px;
-      background: linear-gradient(to top, rgba(14, 12, 26, 0.78) 0%, rgba(14, 12, 26, 0.22) 60%, transparent 100%);
+      padding: 28px 20px 18px;
+      background: linear-gradient(to top, rgba(7, 19, 36, 0.88) 0%, rgba(7, 19, 36, 0.48) 58%, transparent 100%);
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
@@ -413,12 +469,14 @@
     .landing-video__overlay strong {
       display: block;
       font-size: 14.5px;
-      font-weight: 700;
+      font-weight: 800;
+      text-shadow: 0 2px 10px rgba(4, 12, 24, 0.72);
     }
     .landing-video__overlay small {
       display: block;
       font-size: 12px;
-      color: rgba(255, 255, 255, 0.82);
+      color: rgba(241, 248, 255, 0.94);
+      text-shadow: 0 1px 8px rgba(4, 12, 24, 0.68);
     }
     .landing-video__sound {
       width: 40px;
@@ -921,13 +979,13 @@
     }
     .lp-deck-card {
       position: absolute;
-      width: min(330px, 86vw);
-      min-height: 292px;
-      padding: 30px 26px;
-      border-radius: 26px;
+      width: min(336px, 86vw);
+      min-height: 288px;
+      padding: 28px 24px;
+      border-radius: 22px;
       background: #ffffff;
-      border: 1px solid rgba(17, 17, 20, 0.06);
-      box-shadow: var(--sv-shadow-md);
+      border: 1px solid #e6edf5;
+      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.07);
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -935,16 +993,17 @@
       justify-content: center;
       gap: 9px;
       cursor: pointer;
+      contain: layout style;
+      will-change: transform, opacity;
       transition:
-        transform .55s var(--sv-ease),
-        opacity .4s ease,
-        box-shadow .4s ease;
+        transform .34s cubic-bezier(0.16, 1, 0.3, 1),
+        opacity .26s ease;
     }
     .lp-deck-card[data-pos="0"] {
       z-index: 5;
-      transform: translateX(0) translateY(0) rotate(0deg) scale(1);
+      transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
       opacity: 1;
-      box-shadow: 0 28px 66px rgba(24, 18, 54, 0.11);
+      border-color: #d5e2f0;
     }
     .lp-deck-card[data-pos="-1"] {
       z-index: 4;
@@ -1235,6 +1294,7 @@
     /* ============ RESPONSIVE MOBILE & TABLET ============ */
     @media (max-width: 960px) {
       .lp-nav-links { display: none; }
+      .lp-nav-toggle { display: grid; }
       .lp-why-grid,
       .lp-gallery-grid { grid-template-columns: 1fr; }
       .lp-fan-stage {
@@ -1373,6 +1433,338 @@
       .lp-reveal, .sv-word { opacity: 1 !important; filter: none !important; transform: none !important; transition: none !important; }
       .lp-device-frame, .lp-fan-card, .lp-float-card, .lp-why-mock, .lp-cta-icon, .lp-wordmark { transform: none !important; }
     }
+
+    /* Testimonial Controls & Crisp Anti-Slop Modal (Zero Backdrop-Blur Lag) */
+    .lp-deck-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 6px;
+    }
+    .lp-deck-nav-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #dbe4ee;
+      background: #ffffff;
+      color: #0f2b46;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .lp-deck-nav-btn:hover {
+      background: #f4f8fc;
+      border-color: #1677c8;
+      color: #1677c8;
+    }
+    .lp-deck-nav-btn:active {
+      transform: scale(0.96);
+    }
+    .lp-deck-nav-btn svg {
+      display: block;
+    }
+    .lp-testi-actions {
+      display: flex;
+      justify-content: center;
+      margin-top: 20px;
+    }
+    .lp-testi-add-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 42px;
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1px solid #cbd7e6;
+      background: #ffffff;
+      color: #0f2b46;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .lp-testi-add-btn:hover {
+      background: #f2f8ff;
+      border-color: #1677c8;
+      color: #1677c8;
+    }
+    .lp-testi-add-btn:active {
+      transform: translateY(1px);
+    }
+    .lp-testi-add-btn svg {
+      display: block;
+      flex-shrink: 0;
+    }
+    .gallery-lightbox-close {
+      display: inline-flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+    }
+    .lp-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, 0.56);
+    }
+    .lp-modal-backdrop[hidden] {
+      display: none !important;
+    }
+    .lp-modal-card {
+      width: 100%;
+      max-width: 468px;
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 24px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+      animation: lpModalPop 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes lpModalPop {
+      from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.98); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .lp-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid #eef2f6;
+    }
+    .lp-modal-head h3 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
+      color: #0f172a;
+    }
+    .lp-modal-head p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: #64748b;
+    }
+    .lp-modal-close {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .lp-modal-close:hover {
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #0f172a;
+    }
+    .lp-modal-close svg {
+      display: block;
+    }
+    .lp-tm-form {
+      display: grid;
+      gap: 14px;
+    }
+    .lp-tm-field {
+      display: grid;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .lp-tm-field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lp-tm-counter {
+      font-size: 12px;
+      font-weight: 500;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+    }
+    .lp-tm-field input,
+    .lp-tm-field select,
+    .lp-tm-field textarea {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.45;
+      outline: none;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+    .lp-tm-field input:focus,
+    .lp-tm-field select:focus,
+    .lp-tm-field textarea:focus {
+      border-color: #1677c8;
+      box-shadow: 0 0 0 3px rgba(22, 119, 200, 0.14);
+    }
+    .lp-tm-field textarea {
+      resize: vertical;
+      min-height: 92px;
+    }
+    .lp-star-picker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lp-star-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #f8fafc;
+      color: #cbd5e1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      cursor: pointer;
+      transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+    }
+    .lp-star-btn.is-on {
+      border-color: #f59e0b;
+      background: #fffbeb;
+      color: #f59e0b;
+    }
+    .lp-star-btn svg {
+      width: 18px;
+      height: 18px;
+      display: block;
+      fill: currentColor;
+    }
+    .lp-star-value {
+      margin-left: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      font-variant-numeric: tabular-nums;
+    }
+    .lp-tm-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      padding-top: 6px;
+      margin-top: 2px;
+      border-top: 1px solid #eef2f6;
+    }
+    .lp-tm-cancel {
+      min-height: 40px;
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .lp-tm-cancel:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .lp-tm-submit {
+      min-height: 40px;
+      padding: 9px 20px;
+      border-radius: 10px;
+      border: 1px solid #1677c8;
+      background: #1677c8;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .lp-tm-submit:hover {
+      background: #1162a8;
+      border-color: #1162a8;
+    }
+    .lp-tm-submit:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    .lp-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translate3d(-50%, 14px, 0);
+      z-index: 240;
+      padding: 11px 18px;
+      border-radius: 10px;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .lp-toast.is-show {
+      opacity: 1;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    /* Mobile Anti-Lag & Smooth 60–120 FPS Overrides */
+    @media (max-width: 900px), (pointer: coarse) {
+      .lp-nav,
+      .lp-mobile-menu,
+      .landing-video__sound,
+      .lp-modal-backdrop {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+      .lp-nav {
+        background: #ffffff !important;
+      }
+      .lp-mobile-menu {
+        background: #ffffff !important;
+      }
+      .sv-word {
+        filter: none !important;
+        will-change: auto !important;
+      }
+      .lp-section {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 520px;
+      }
+      .lp-nav-actions .pwa-install-btn [data-pwa-label] {
+        display: none;
+      }
+      .lp-nav-actions .pwa-install-btn {
+        width: 38px;
+        height: 38px;
+        padding: 0;
+      }
+    }
   </style>
 </head>
 <body class="landing-page" data-page="landing">
@@ -1392,10 +1784,29 @@
           <a href="#pengumuman">Kabar</a>
         </nav>
         <div class="lp-nav-actions">
+          <button type="button" class="pwa-install-btn" data-pwa-install aria-label="Install Aplikasi Markaz At-Ta'allum">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+            <span data-pwa-label>Install Aplikasi</span>
+          </button>
           <a class="lp-link-btn" href="login.html">Masuk</a>
           <a class="lp-pill-cta" href="register.html">Daftar Murid</a>
+          <button type="button" class="lp-nav-toggle" id="lpNavToggle" aria-expanded="false" aria-controls="lpMobileMenu" aria-label="Buka menu navigasi">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>
+          </button>
         </div>
       </div>
+      <nav class="lp-mobile-menu" id="lpMobileMenu" hidden aria-label="Menu navigasi mobile">
+        <a href="#cara-kerja">Cara Kerja</a>
+        <a href="#keunggulan">Keunggulan</a>
+        <a href="#program">Program</a>
+        <a href="#galeri-markaz">Galeri</a>
+        <a href="#testimoni">Cerita</a>
+        <a href="#pengumuman">Kabar</a>
+        <button type="button" class="pwa-install-btn is-full" data-pwa-install style="margin-top:8px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <span data-pwa-label>Install Aplikasi di HP</span>
+        </button>
+      </nav>
     </header>
 
     <main>
@@ -1418,6 +1829,11 @@
                 <span>Sudah punya akun? <a href="login.html">Masuk Portal</a></span>
                 <span>·</span>
                 <a href="#program">Lihat Program Kami</a>
+                <span>·</span>
+                <button type="button" class="pwa-install-btn is-compact" data-pwa-install>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+                  <span data-pwa-label>Install Aplikasi</span>
+                </button>
               </div>
             </div>
 
@@ -1828,7 +2244,21 @@
             </article>
           </div>
 
-          <div class="lp-deck-dots" id="testimonialDots" aria-label="Pilih testimoni"></div>
+          <div class="lp-deck-controls">
+            <button type="button" class="lp-deck-nav-btn" id="testiPrevBtn" aria-label="Testimoni sebelumnya">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="lp-deck-dots" id="testimonialDots" aria-label="Pilih testimoni"></div>
+            <button type="button" class="lp-deck-nav-btn" id="testiNextBtn" aria-label="Testimoni berikutnya">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="lp-testi-actions">
+            <button type="button" class="lp-testi-add-btn" id="openAddTestimonialBtn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              <span>Tulis Testimoni</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1903,10 +2333,68 @@
 
     <!-- LIGHTBOX FOR GALLERY PHOTOS -->
     <div class="gallery-lightbox" id="galleryLightbox" hidden role="dialog" aria-modal="true" aria-label="Pratinjau foto">
-      <button class="gallery-lightbox-close" id="galleryLightboxClose" type="button" aria-label="Tutup pratinjau">&times;</button>
+      <button class="gallery-lightbox-close" id="galleryLightboxClose" type="button" aria-label="Tutup pratinjau">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
       <img id="galleryLightboxImage" src="" alt="Pratinjau foto Markaz">
       <p id="galleryLightboxCaption"></p>
     </div>
+
+    <!-- MODAL TAMBAH TESTIMONI -->
+    <div class="lp-modal-backdrop" id="testimonialModal" hidden role="dialog" aria-modal="true" aria-labelledby="tmModalTitle">
+      <div class="lp-modal-card">
+        <div class="lp-modal-head">
+          <div>
+            <h3 id="tmModalTitle">Tulis Testimoni</h3>
+            <p>Bagikan pengalaman belajarmu di Markaz At-Ta'allum.</p>
+          </div>
+          <button type="button" class="lp-modal-close" id="closeTestimonialModal" aria-label="Tutup formulir">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <form class="lp-tm-form" id="testimonialForm">
+          <label class="lp-tm-field">
+            <span>Nama Lengkap</span>
+            <input type="text" name="nama" id="tmNama" required maxlength="60" placeholder="Contoh: Luthfi Ahmad">
+          </label>
+          <label class="lp-tm-field">
+            <span>Peran atau Program</span>
+            <select name="peran" id="tmPeran">
+              <option value="Murid Program I'dadi Al-Azhar">Murid Program I'dadi Al-Azhar</option>
+              <option value="Murid Tsanawi Al-Azhar">Murid Tsanawi Al-Azhar</option>
+              <option value="Murid Bahasa Arab & Tahfizh">Murid Bahasa Arab &amp; Tahfizh</option>
+              <option value="Murid Persiapan Al-Azhar">Murid Persiapan Al-Azhar</option>
+              <option value="Wali Murid">Wali Murid</option>
+              <option value="Alumni Markaz At-Ta'allum">Alumni Markaz At-Ta'allum</option>
+            </select>
+          </label>
+          <div class="lp-tm-field">
+            <span>Penilaian</span>
+            <div class="lp-star-picker" id="tmStarPicker" role="radiogroup" aria-label="Rating bintang 1 sampai 5">
+              <button type="button" class="lp-star-btn is-on" data-star="1" aria-label="1 bintang"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+              <button type="button" class="lp-star-btn is-on" data-star="2" aria-label="2 bintang"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+              <button type="button" class="lp-star-btn is-on" data-star="3" aria-label="3 bintang"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+              <button type="button" class="lp-star-btn is-on" data-star="4" aria-label="4 bintang"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+              <button type="button" class="lp-star-btn is-on" data-star="5" aria-label="5 bintang"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+              <span class="lp-star-value" id="tmStarLabel">5.0</span>
+            </div>
+          </div>
+          <label class="lp-tm-field">
+            <span class="lp-tm-field-row">
+              <span>Cerita Testimoni</span>
+              <span class="lp-tm-counter" id="tmCharCount">0 / 320</span>
+            </span>
+            <textarea name="pesan" id="tmPesan" required minlength="10" maxlength="320" placeholder="Ceritakan pengalaman belajar, pengajar, atau suasana kelas di Markaz..."></textarea>
+          </label>
+          <div class="lp-tm-actions">
+            <button type="button" class="lp-tm-cancel" id="cancelTestimonialBtn">Batal</button>
+            <button type="submit" class="lp-tm-submit" id="submitTestimonialBtn">Kirim Testimoni</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="lp-toast" id="lpToast" role="status" aria-live="polite"></div>
   </div>
 
   <script>
@@ -1974,20 +2462,25 @@
         });
       });
 
-      // 4. Fanned Testimonial Deck (Click, Dots, Auto-advance, Touch Swipe)
+      // 4. Fanned Testimonial Deck (Click, Dots, Auto-advance, Touch Swipe, Dynamic Append)
       const deck = document.getElementById('testimonialDeck');
       const dotsWrap = document.getElementById('testimonialDots');
       if (deck && dotsWrap) {
-        const cards = Array.from(deck.querySelectorAll('.lp-deck-card'));
+        let cards = [];
+        let dots = [];
         let activeIdx = 0;
-
-        dotsWrap.innerHTML = cards
-          .map((_, i) => `<button type="button" class="lp-deck-dot${i === 0 ? ' is-active' : ''}" aria-label="Testimoni ${i + 1}" data-dot="${i}"></button>`)
-          .join('');
-        const dots = Array.from(dotsWrap.querySelectorAll('.lp-deck-dot'));
+        const avatarPalette = [
+          'linear-gradient(135deg,#1677c8,#38bdf8)',
+          'linear-gradient(135deg,#f59e0b,#fb923c)',
+          'linear-gradient(135deg,#0d9488,#2dd4bf)',
+          'linear-gradient(135deg,#1e3a8a,#3b82f6)',
+          'linear-gradient(135deg,#ea580c,#fbbf24)'
+        ];
 
         function renderDeck() {
           const n = cards.length;
+          if (!n) return;
+          activeIdx = ((activeIdx % n) + n) % n;
           cards.forEach((card, i) => {
             let diff = i - activeIdx;
             if (diff > n / 2) diff -= n;
@@ -1997,23 +2490,104 @@
           dots.forEach((d, i) => d.classList.toggle('is-active', i === activeIdx));
         }
 
-        cards.forEach((card, i) => card.addEventListener('click', () => { activeIdx = i; renderDeck(); }));
-        dots.forEach((dot, i) => dot.addEventListener('click', () => { activeIdx = i; renderDeck(); }));
+        function rebuildDeck(focusIdx) {
+          cards = Array.from(deck.querySelectorAll('.lp-deck-card'));
+          cards.forEach((card, i) => {
+            card.dataset.deckIdx = String(i);
+            card.onclick = () => { activeIdx = i; renderDeck(); };
+          });
+          dotsWrap.innerHTML = '';
+          dots = cards.map((_, i) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'lp-deck-dot' + (i === activeIdx ? ' is-active' : '');
+            btn.setAttribute('aria-label', `Testimoni ${i + 1}`);
+            btn.addEventListener('click', () => { activeIdx = i; renderDeck(); });
+            dotsWrap.appendChild(btn);
+            return btn;
+          });
+          if (typeof focusIdx === 'number' && focusIdx >= 0 && focusIdx < cards.length) {
+            activeIdx = focusIdx;
+          }
+          renderDeck();
+        }
+
+        function buildTestimonialCard(item) {
+          const nama = String(item?.nama || 'Murid Markaz').trim().slice(0, 60);
+          const peran = String(item?.peran || 'Murid Markaz').trim().slice(0, 70);
+          const rating = Math.max(1, Math.min(5, Math.round(Number(item?.rating) || 5)));
+          const pesan = String(item?.pesan || '').trim().slice(0, 320);
+          const initials = nama.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'MA';
+
+          const article = document.createElement('article');
+          article.className = 'lp-deck-card';
+          if (item?.id) article.dataset.testiId = String(item.id);
+
+          const av = document.createElement('span');
+          av.className = 'lp-deck-av';
+          av.style.background = avatarPalette[cards.length % avatarPalette.length];
+          av.textContent = initials;
+
+          const nameEl = document.createElement('h3');
+          nameEl.className = 'lp-deck-name';
+          nameEl.textContent = nama;
+
+          const roleEl = document.createElement('span');
+          roleEl.className = 'lp-deck-role';
+          roleEl.textContent = peran;
+
+          const starsEl = document.createElement('div');
+          starsEl.className = 'lp-stars';
+          starsEl.setAttribute('aria-label', `Rating ${rating} dari 5`);
+          const svgNS = 'http://www.w3.org/2000/svg';
+          for (let s = 1; s <= 5; s++) {
+            const svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            if (s > rating) svg.style.opacity = '0.26';
+            const poly = document.createElementNS(svgNS, 'polygon');
+            poly.setAttribute('points', '12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2');
+            svg.appendChild(poly);
+            starsEl.appendChild(svg);
+          }
+          const scoreSpan = document.createElement('span');
+          scoreSpan.style.color = 'var(--sv-ink)';
+          scoreSpan.style.marginLeft = '4px';
+          scoreSpan.textContent = `${rating}.0`;
+          starsEl.appendChild(scoreSpan);
+
+          const quoteEl = document.createElement('p');
+          quoteEl.className = 'lp-deck-quote';
+          quoteEl.textContent = `"${pesan.replace(/^["“]+|["”]+$/g, '')}"`;
+
+          article.append(av, nameEl, roleEl, starsEl, quoteEl);
+          return article;
+        }
+
+        window.__markazTestimonialDeck = {
+          appendCard(item, { focus = false } = {}) {
+            if (!item?.pesan) return;
+            if (item.id && deck.querySelector(`[data-testi-id="${CSS.escape(String(item.id))}"]`)) return;
+            const el = buildTestimonialCard(item);
+            deck.appendChild(el);
+            rebuildDeck(focus ? deck.querySelectorAll('.lp-deck-card').length - 1 : undefined);
+          }
+        };
 
         let touchStartX = 0;
         deck.addEventListener('touchstart', e => { touchStartX = e.touches[0].clientX; }, { passive: true });
         deck.addEventListener('touchend', e => {
           const dx = e.changedTouches[0].clientX - touchStartX;
-          if (Math.abs(dx) > 40) {
+          if (Math.abs(dx) > 40 && cards.length) {
             activeIdx = (activeIdx + (dx < 0 ? 1 : -1) + cards.length) % cards.length;
             renderDeck();
           }
         }, { passive: true });
 
-        renderDeck();
+        rebuildDeck(0);
         if (!reduced) {
           setInterval(() => {
-            if (!document.hidden) {
+            const modalOpen = !document.getElementById('testimonialModal')?.hidden;
+            if (!document.hidden && !modalOpen && cards.length > 1) {
               activeIdx = (activeIdx + 1) % cards.length;
               renderDeck();
             }
@@ -2021,7 +2595,38 @@
         }
       }
 
-      // 5. Smooth Lerp Scroll-Driven Engine (Hero, Fan-Out, 3D Why, Deck Spread, CTA Parallax, Footer Rise)
+      // 4.5 Mobile Navigation Drawer & Smooth Offset Anchor Scrolling
+      const navToggle = document.getElementById('lpNavToggle');
+      const mobileMenu = document.getElementById('lpMobileMenu');
+      if (navToggle && mobileMenu) {
+        const closeMenu = () => {
+          mobileMenu.hidden = true;
+          navToggle.setAttribute('aria-expanded', 'false');
+        };
+        navToggle.addEventListener('click', () => {
+          const open = mobileMenu.hidden;
+          mobileMenu.hidden = !open;
+          navToggle.setAttribute('aria-expanded', String(open));
+        });
+        mobileMenu.querySelectorAll('a').forEach(a => a.addEventListener('click', closeMenu));
+        document.addEventListener('click', ev => {
+          if (!mobileMenu.hidden && !mobileMenu.contains(ev.target) && !navToggle.contains(ev.target)) closeMenu();
+        });
+      }
+
+      document.querySelectorAll('a[href^="#"]').forEach(link => {
+        link.addEventListener('click', event => {
+          const id = (link.getAttribute('href') || '').slice(1);
+          const targetEl = id ? document.getElementById(id) : null;
+          if (!targetEl) return;
+          event.preventDefault();
+          const top = Math.max(0, window.scrollY + targetEl.getBoundingClientRect().top - 86);
+          window.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+          history.replaceState(null, '', `#${id}`);
+        });
+      });
+
+      // 5. Smooth Frame-Rate Independent Scroll-Driven Engine
       const lpNav = document.getElementById('lpNav');
       const heroFrame = document.getElementById('heroDeviceFrame');
       const fanStage = document.getElementById('scrollFanStage');
@@ -2033,10 +2638,12 @@
       const ctaBox = document.getElementById('finalCtaBox');
       const lpFooter = document.getElementById('lpFooter');
 
-      if (!reduced) {
+      const isTouchOrSmall = Boolean(window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 860);
+      if (!reduced && !isTouchOrSmall) {
         const state = { hero: 0, fan: 0, why: 0, spread: 0, cta: 0, footer: 0 };
         const target = { hero: 0, fan: 0, why: 0, spread: 0, cta: 0, footer: 0 };
         let rafId = null;
+        let lastTs = 0;
 
         const computeTargets = () => {
           const vh = window.innerHeight || 800;
@@ -2068,12 +2675,14 @@
           }
         };
 
-        const tick = () => {
+        const tick = now => {
+          const dt = lastTs ? Math.min(0.05, (now - lastTs) / 1000) : 0.016;
+          lastTs = now;
+          const ease = 1 - Math.exp(-9.5 * dt);
           let moving = false;
-          const ease = 0.12;
           for (const key in state) {
             const diff = target[key] - state[key];
-            if (Math.abs(diff) > 0.001) {
+            if (Math.abs(diff) > 0.0008) {
               state[key] = lerp(state[key], target[key], ease);
               moving = true;
             } else {
@@ -2100,7 +2709,12 @@
           if (ctaBox) ctaBox.style.setProperty('--cta-shift', state.cta.toFixed(4));
           if (lpFooter) lpFooter.style.setProperty('--footer-rise', state.footer.toFixed(4));
 
-          rafId = moving ? requestAnimationFrame(tick) : null;
+          if (moving) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = null;
+            lastTs = 0;
+          }
         };
 
         const onScroll = () => {
@@ -2112,13 +2726,30 @@
         window.addEventListener('resize', onScroll, { passive: true });
         onScroll();
       } else {
+        // Mobile & reduced-motion fast path: zero per-scroll layout reflows for locked 60-120fps scrolling
+        if (heroFrame) {
+          heroFrame.style.setProperty('--hero-tilt', '0deg');
+          heroFrame.style.setProperty('--hero-shift', '0px');
+          heroFrame.style.setProperty('--hero-scale', '1');
+        }
         if (fanStage) fanStage.style.setProperty('--fan', '1');
+        if (fanGrowthNum) fanGrowthNum.textContent = '+100%';
         if (deck) deck.style.setProperty('--spread', '1');
         if (whyGrid) whyGrid.style.setProperty('--why-p', '1');
         if (lpFooter) lpFooter.style.setProperty('--footer-rise', '1');
         if (fanSparkPath) fanSparkPath.setAttribute('stroke-dashoffset', '0');
         if (fanDonutBlue) fanDonutBlue.setAttribute('stroke-dashoffset', '124');
         if (fanDonutOrange) fanDonutOrange.setAttribute('stroke-dashoffset', '211');
+        if (lpNav) {
+          let lastScrolled = false;
+          window.addEventListener('scroll', () => {
+            const scrolled = window.scrollY > 24;
+            if (scrolled !== lastScrolled) {
+              lastScrolled = scrolled;
+              lpNav.classList.toggle('is-scrolled', scrolled);
+            }
+          }, { passive: true });
+        }
       }
 
       // 6. Scroll Reveal Observer
@@ -2157,12 +2788,176 @@
     })();
   </script>
   <script type="module" src="app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
-      });
+  <script type="module">
+    import { supabase } from './supabase-client.js';
+
+    const STORAGE_KEY = 'markaz:landing:testimonials';
+    const DELETED_KEY = 'markaz:landing:deleted-testimonials';
+    const modal = document.getElementById('testimonialModal');
+    const openBtn = document.getElementById('openAddTestimonialBtn');
+    const closeBtn = document.getElementById('closeTestimonialModal');
+    const cancelBtn = document.getElementById('cancelTestimonialBtn');
+    const form = document.getElementById('testimonialForm');
+    const submitBtn = document.getElementById('submitTestimonialBtn');
+    const starBtns = Array.from(document.querySelectorAll('#tmStarPicker .lp-star-btn'));
+    const starLabel = document.getElementById('tmStarLabel');
+    const pesanInput = document.getElementById('tmPesan');
+    const charCount = document.getElementById('tmCharCount');
+    const toastEl = document.getElementById('lpToast');
+    const prevBtn = document.getElementById('testiPrevBtn');
+    const nextBtn = document.getElementById('testiNextBtn');
+    let selectedRating = 5;
+    let toastTimer = null;
+
+    prevBtn?.addEventListener('click', () => {
+      const dots = Array.from(document.querySelectorAll('#testimonialDots .lp-deck-dot'));
+      if (!dots.length) return;
+      const cur = dots.findIndex(d => d.classList.contains('is-active'));
+      dots[(cur - 1 + dots.length) % dots.length]?.click();
+    });
+    nextBtn?.addEventListener('click', () => {
+      const dots = Array.from(document.querySelectorAll('#testimonialDots .lp-deck-dot'));
+      if (!dots.length) return;
+      const cur = dots.findIndex(d => d.classList.contains('is-active'));
+      dots[(cur + 1) % dots.length]?.click();
+    });
+
+    function showLandingToast(msg) {
+      if (!toastEl) return;
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 3200);
     }
+
+    function setRating(val) {
+      selectedRating = Math.max(1, Math.min(5, Number(val) || 5));
+      starBtns.forEach(btn => {
+        btn.classList.toggle('is-on', Number(btn.dataset.star) <= selectedRating);
+      });
+      if (starLabel) starLabel.textContent = `${selectedRating}.0`;
+    }
+    starBtns.forEach(btn => btn.addEventListener('click', () => setRating(btn.dataset.star)));
+
+    pesanInput?.addEventListener('input', () => {
+      if (charCount) charCount.textContent = `${pesanInput.value.length} / 320`;
+    });
+
+    function readDeletedIds() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DELETED_KEY) || '[]');
+        return new Set(Array.isArray(raw) ? raw : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function readLocalTestimonials() {
+      try {
+        const deleted = readDeletedIds();
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const list = JSON.parse(raw || '[]');
+        return Array.isArray(list) ? list.filter(item => item?.id && !deleted.has(item.id)) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveLocalTestimonial(item) {
+      try {
+        const list = readLocalTestimonials().filter(x => x.id !== item.id);
+        list.push(item);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(list.slice(-30)));
+      } catch {}
+    }
+
+    function openModal() {
+      if (!modal) return;
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      document.getElementById('tmNama')?.focus();
+    }
+
+    function closeModal() {
+      if (!modal) return;
+      modal.hidden = true;
+      document.body.style.overflow = '';
+    }
+
+    openBtn?.addEventListener('click', openModal);
+    closeBtn?.addEventListener('click', closeModal);
+    cancelBtn?.addEventListener('click', closeModal);
+    modal?.addEventListener('click', ev => { if (ev.target === modal) closeModal(); });
+    window.addEventListener('keydown', ev => { if (ev.key === 'Escape' && modal && !modal.hidden) closeModal(); });
+
+    // Load saved testimonials (Supabase markaz_testimoni takes priority; local fallback respects Admin deletions)
+    supabase
+      .from('markaz_testimoni')
+      .select('id, nama, peran, rating, pesan')
+      .eq('disetujui', true)
+      .order('dibuat_pada', { ascending: true })
+      .limit(24)
+      .then(({ data, error }) => {
+        if (!error && Array.isArray(data)) {
+          data.forEach(item => window.__markazTestimonialDeck?.appendCard(item));
+        } else {
+          readLocalTestimonials().forEach(item => window.__markazTestimonialDeck?.appendCard(item));
+        }
+      })
+      .catch(() => {
+        readLocalTestimonials().forEach(item => window.__markazTestimonialDeck?.appendCard(item));
+      });
+
+    form?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const nama = (document.getElementById('tmNama')?.value || '').trim().slice(0, 60);
+      const peran = (document.getElementById('tmPeran')?.value || 'Murid Markaz').trim().slice(0, 70);
+      const pesan = (document.getElementById('tmPesan')?.value || '').trim().slice(0, 320);
+      if (nama.length < 2 || pesan.length < 10) {
+        showLandingToast('Mohon isi nama dan cerita testimoni minimal 10 karakter.');
+        return;
+      }
+
+      const item = {
+        id: `testi-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        nama,
+        peran,
+        rating: selectedRating,
+        pesan
+      };
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Mengirim…';
+      }
+
+      let savedRemote = false;
+      try {
+        const { error } = await supabase.from('markaz_testimoni').insert({
+          id: item.id,
+          nama: item.nama,
+          peran: item.peran,
+          rating: item.rating,
+          pesan: item.pesan,
+          disetujui: true
+        });
+        if (!error) savedRemote = true;
+      } catch {}
+
+      if (!savedRemote) saveLocalTestimonial(item);
+      window.__markazTestimonialDeck?.appendCard(item, { focus: true });
+
+      form.reset();
+      if (charCount) charCount.textContent = '0 / 320';
+      setRating(5);
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Kirim Testimoni';
+      }
+      closeModal();
+      showLandingToast('Terima kasih! Testimonimu berhasil ditampilkan.');
+    });
   </script>
+  <script type="module" src="pwa.js"></script>
 </body>
 </html>

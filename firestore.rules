@@ -1,0 +1,269 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ============ GLOBAL HARDENED PRIMITIVES ============
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'lutpiisigmaa85@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ============ VALIDATION BLUEPRINTS (ANTI-UPDATE-GAP) ============
+    function isValidQuestionItem(q) {
+      return q is map
+        && q.keys().hasAll(['prompt', 'options', 'correctIndex', 'explanation'])
+        && q.keys().hasOnly(['prompt', 'options', 'correctIndex', 'explanation'])
+        && q.prompt is string && q.prompt.size() >= 1 && q.prompt.size() <= 400
+        && q.options is list && q.options.size() == 4
+        && q.options[0] is string && q.options[0].size() >= 1 && q.options[0].size() <= 200
+        && q.options[1] is string && q.options[1].size() >= 1 && q.options[1].size() <= 200
+        && q.options[2] is string && q.options[2].size() >= 1 && q.options[2].size() <= 200
+        && q.options[3] is string && q.options[3].size() >= 1 && q.options[3].size() <= 200
+        && q.correctIndex is int && q.correctIndex >= 0 && q.correctIndex <= 3
+        && q.explanation is string && q.explanation.size() <= 400;
+    }
+
+    function isValidQuiz(data) {
+      return data is map
+        && data.keys().hasAll([
+          'title', 'programName', 'subjectName', 'description',
+          'teacherName', 'authorUid', 'status', 'questionCount',
+          'questions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'programName', 'subjectName', 'description',
+          'teacherName', 'authorUid', 'status', 'questionCount',
+          'questions', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.programName is string && data.programName.size() <= 80
+        && data.subjectName is string && data.subjectName.size() <= 80
+        && data.description is string && data.description.size() <= 500
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 80
+        && isValidId(data.authorUid)
+        && data.status in ['draft', 'published']
+        && data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 25
+        && isValidQuestionItem(data.questions[0])
+        && data.questionCount is int && data.questionCount == data.questions.size()
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data is map
+        && data.keys().hasAll([
+          'quizId', 'quizTitle', 'quizAuthorUid', 'studentUid',
+          'studentName', 'score', 'correctCount', 'totalQuestions',
+          'status', 'completedAt'
+        ])
+        && data.keys().hasOnly([
+          'quizId', 'quizTitle', 'quizAuthorUid', 'studentUid',
+          'studentName', 'score', 'correctCount', 'totalQuestions',
+          'status', 'completedAt'
+        ])
+        && isValidId(data.quizId)
+        && data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 120
+        && isValidId(data.quizAuthorUid)
+        && isValidId(data.studentUid)
+        && data.studentUid == request.auth.uid
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80
+        && (data.score is int || data.score is float) && data.score >= 0 && data.score <= 100
+        && data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 25
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 25
+        && data.correctCount <= data.totalQuestions
+        && data.status == 'completed'
+        && data.completedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data is map
+        && data.keys().hasAll(['uid', 'markazUserId', 'displayName', 'photoDataUrl', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'markazUserId', 'displayName', 'photoDataUrl', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidId(data.markazUserId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.photoDataUrl is string
+        && data.photoDataUrl.size() <= 45000
+        && (data.photoDataUrl == '' || data.photoDataUrl.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDoc(data) {
+      return data is map
+        && data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidId(data.uid)
+        && data.createdAt is timestamp;
+    }
+
+    // ============ COLLECTION: QUIZZES ============
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn()
+        && isValidId(quizId)
+        && (
+          existing().status == 'published'
+          || existing().authorUid == request.auth.uid
+          || isAdmin()
+        );
+
+      allow list: if isSignedIn()
+        && (
+          resource.data.status == 'published'
+          || resource.data.authorUid == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(quizId)
+        && isValidQuiz(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(quizId)
+        && isValidQuiz(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            existing().authorUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'programName', 'subjectName', 'description',
+              'teacherName', 'status', 'questionCount', 'questions', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(quizId)
+        && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    // ============ COLLECTION: QUIZ ATTEMPTS ============
+    match /quiz_attempts/{attemptId} {
+      allow get: if isSignedIn()
+        && isValidId(attemptId)
+        && (
+          existing().studentUid == request.auth.uid
+          || existing().quizAuthorUid == request.auth.uid
+          || isAdmin()
+        );
+
+      allow list: if isSignedIn()
+        && (
+          resource.data.studentUid == request.auth.uid
+          || resource.data.quizAuthorUid == request.auth.uid
+          || isAdmin()
+        );
+
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidQuizAttempt(incoming())
+        && incoming().completedAt == request.time
+        && exists(/databases/$(database)/documents/quizzes/$(incoming().quizId))
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.status == 'published'
+        && get(/databases/$(database)/documents/quizzes/$(incoming().quizId)).data.authorUid == incoming().quizAuthorUid;
+
+      // Terminal state locked: completed quiz scores cannot be modified
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(attemptId)
+        && (existing().studentUid == request.auth.uid || isAdmin());
+    }
+
+    // ============ COLLECTION: USER PROFILES (AVATAR SYNC) ============
+    match /user_profiles/{uid} {
+      allow get: if isSignedIn()
+        && isValidId(uid)
+        && (isOwner(uid) || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && isOwner(uid)
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'markazUserId', 'displayName', 'photoDataUrl', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(uid)
+        && (isOwner(uid) || isAdmin());
+    }
+
+    // ============ COLLECTION: ADMINS (TRUSTED RBAC REGISTRY) ============
+    match /admins/{uid} {
+      allow get: if isSignedIn()
+        && isValidId(uid)
+        && (isOwner(uid) || isAdmin());
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && isValidAdminDoc(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && isAdmin();
+
+      allow update: if false;
+
+      allow delete: if isVerifiedUser()
+        && isValidId(uid)
+        && isAdmin();
+    }
+  }
+}
